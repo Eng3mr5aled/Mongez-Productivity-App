@@ -1,0 +1,217 @@
+package com.mongez.mongez
+
+import android.app.Notification
+import android.app.RemoteInput
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import io.flutter.plugin.common.EventChannel
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Shared persistent rule store, Home Screen Widget state store,
+ * VIP WhatsApp reply cache, and live event dispatcher.
+ */
+object MongezNativeStore {
+    private const val PREFS_NAME = "mongez_shield_prefs"
+    private const val KEY_MUTED_PACKAGES = "muted_packages"
+    private const val KEY_VIP_KEYWORDS = "vip_keywords"
+    private const val KEY_WA_VIP_CHATS = "wa_vip_chats"
+    private const val KEY_FOCUS_ACTIVE = "focus_active"
+    private const val KEY_ANTI_PICKUP = "anti_pickup"
+    private const val KEY_PENDING_QUARANTINE = "pending_quarantine_json"
+    private const val KEY_PENDING_SHARED_NOTES = "pending_shared_notes_json"
+    private const val KEY_PENDING_WA_MESSAGES = "pending_wa_messages_json"
+
+    // Home Screen Widget state keys
+    private const val KEY_W_TIMER_TEXT = "w_timer_text"
+    private const val KEY_W_PHASE = "w_phase"
+    private const val KEY_W_TASK = "w_task"
+    private const val KEY_W_TASKS_JSON = "w_tasks_json"
+    private const val KEY_W_TASKS_DONE = "w_tasks_done"
+    private const val KEY_W_TASKS_TOTAL = "w_tasks_total"
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Volatile
+    var eventSink: EventChannel.EventSink? = null
+
+    /** Caches Android Notification RemoteInput reply actions per WhatsApp chat title (lowercase). */
+    val waReplyActions = ConcurrentHashMap<String, Pair<Notification.Action, RemoteInput>>()
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun saveRules(
+        context: Context,
+        mutedPackages: Set<String>,
+        vipKeywords: Set<String>,
+        waVipChats: Set<String>,
+        focusActive: Boolean,
+        antiPickupEnabled: Boolean
+    ) {
+        prefs(context).edit()
+            .putStringSet(KEY_MUTED_PACKAGES, mutedPackages)
+            .putStringSet(KEY_VIP_KEYWORDS, vipKeywords)
+            .putStringSet(KEY_WA_VIP_CHATS, waVipChats)
+            .putBoolean(KEY_FOCUS_ACTIVE, focusActive)
+            .putBoolean(KEY_ANTI_PICKUP, antiPickupEnabled)
+            .apply()
+    }
+
+    fun getMutedPackages(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_MUTED_PACKAGES, emptySet()) ?: emptySet()
+
+    fun getVipKeywords(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_VIP_KEYWORDS, emptySet()) ?: emptySet()
+
+    fun getWaVipChats(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_WA_VIP_CHATS, emptySet()) ?: emptySet()
+
+    fun isFocusActive(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_FOCUS_ACTIVE, false)
+
+    fun isAntiPickupEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ANTI_PICKUP, true)
+
+    fun saveWidgetSnapshot(
+        context: Context,
+        timerText: String,
+        phaseLabel: String,
+        activeTask: String,
+        tasks: List<String>,
+        doneCount: Int,
+        totalCount: Int
+    ) {
+        val arr = JSONArray()
+        for (t in tasks.take(4)) arr.put(t)
+        prefs(context).edit()
+            .putString(KEY_W_TIMER_TEXT, timerText)
+            .putString(KEY_W_PHASE, phaseLabel)
+            .putString(KEY_W_TASK, activeTask)
+            .putString(KEY_W_TASKS_JSON, arr.toString())
+            .putInt(KEY_W_TASKS_DONE, doneCount)
+            .putInt(KEY_W_TASKS_TOTAL, totalCount)
+            .apply()
+        MongezWidgetUpdater.refreshAll(context)
+    }
+
+    fun getWidgetTimerText(context: Context): String =
+        prefs(context).getString(KEY_W_TIMER_TEXT, "50:00") ?: "50:00"
+
+    fun getWidgetPhase(context: Context): String =
+        prefs(context).getString(KEY_W_PHASE, "READY") ?: "READY"
+
+    fun getWidgetActiveTask(context: Context): String =
+        prefs(context).getString(KEY_W_TASK, "اضغط لبدء جلسة التركيز") ?: "اضغط لبدء جلسة التركيز"
+
+    fun getWidgetTasks(context: Context): Triple<List<String>, Int, Int> {
+        val p = prefs(context)
+        val done = p.getInt(KEY_W_TASKS_DONE, 0)
+        val total = p.getInt(KEY_W_TASKS_TOTAL, 0)
+        val out = mutableListOf<String>()
+        try {
+            val arr = JSONArray(p.getString(KEY_W_TASKS_JSON, "[]"))
+            for (i in 0 until arr.length()) out.add(arr.getString(i))
+        } catch (_: Exception) {
+        }
+        return Triple(out, done, total)
+    }
+
+    fun emitOrQueueQuarantined(context: Context, payload: Map<String, Any>) {
+        emitOrQueue(context, KEY_PENDING_QUARANTINE, payload)
+    }
+
+    fun emitOrQueueSharedNote(context: Context, payload: Map<String, Any>) {
+        emitOrQueue(context, KEY_PENDING_SHARED_NOTES, payload)
+    }
+
+    fun emitOrQueueWaMessage(context: Context, payload: Map<String, Any>) {
+        emitOrQueue(context, KEY_PENDING_WA_MESSAGES, payload)
+    }
+
+    fun emitEventNow(payload: Map<String, Any>) {
+        val sink = eventSink ?: return
+        mainHandler.post {
+            try {
+                sink.success(payload)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun emitBlockedAppOpened(appLabel: String) {
+        emitEventNow(
+            mapOf(
+                "type" to "blocked_app_opened",
+                "appLabel" to appLabel
+            )
+        )
+    }
+
+    fun drainPendingQuarantined(context: Context): List<Map<String, Any>> =
+        drainQueue(context, KEY_PENDING_QUARANTINE)
+
+    fun drainPendingSharedNotes(context: Context): List<Map<String, Any>> =
+        drainQueue(context, KEY_PENDING_SHARED_NOTES)
+
+    fun drainPendingWaMessages(context: Context): List<Map<String, Any>> =
+        drainQueue(context, KEY_PENDING_WA_MESSAGES)
+
+    private fun emitOrQueue(context: Context, queueKey: String, payload: Map<String, Any>) {
+        val sink = eventSink
+        if (sink != null) {
+            mainHandler.post {
+                try {
+                    sink.success(payload)
+                } catch (_: Exception) {
+                    appendToQueue(context, queueKey, payload)
+                }
+            }
+        } else {
+            appendToQueue(context, queueKey, payload)
+        }
+    }
+
+    @Synchronized
+    private fun appendToQueue(context: Context, key: String, payload: Map<String, Any>) {
+        val p = prefs(context)
+        val arr = try {
+            JSONArray(p.getString(key, "[]"))
+        } catch (_: Exception) {
+            JSONArray()
+        }
+        val obj = JSONObject()
+        for ((k, v) in payload) obj.put(k, v)
+        arr.put(obj)
+        val trimmed = JSONArray()
+        val start = maxOf(0, arr.length() - 150)
+        for (i in start until arr.length()) trimmed.put(arr.get(i))
+        p.edit().putString(key, trimmed.toString()).apply()
+    }
+
+    @Synchronized
+    private fun drainQueue(context: Context, key: String): List<Map<String, Any>> {
+        val p = prefs(context)
+        val raw = p.getString(key, "[]") ?: "[]"
+        p.edit().putString(key, "[]").apply()
+        val out = mutableListOf<Map<String, Any>>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val map = mutableMapOf<String, Any>()
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    map[k] = obj.get(k)
+                }
+                out.add(map)
+            }
+        } catch (_: Exception) {
+        }
+        return out
+    }
+}

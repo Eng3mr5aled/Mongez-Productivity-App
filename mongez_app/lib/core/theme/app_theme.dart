@@ -1,0 +1,491 @@
+import 'package:flutter/material.dart';
+
+/// User-selectable flagship visual styles in Settings -> Appearance.
+enum AppVisualStyle {
+  warmZen,    // Default: Warm Zen Studio
+  obsidian,   // Obsidian Precision (Linear x Raycast)
+  hardware,   // Hardware Tactile (Nothing OS x Dieter Rams)
+}
+
+/// Custom accent color override presets in Settings -> Appearance.
+enum AccentColorPreset {
+  styleDefault,
+  emerald,
+  ocean,
+  indigo,
+  gold,
+  crimson,
+}
+
+/// Corner roundness style in Settings -> Appearance.
+enum CornerStyle {
+  sharp,      // 10px / 7px
+  balanced,   // 18px / 12px
+  soft,       // 26px / 16px
+}
+
+@immutable
+class MongezThemeTokens extends ThemeExtension<MongezThemeTokens> {
+  const MongezThemeTokens({
+    required this.style,
+    required this.bg,
+    required this.surface,
+    required this.surfaceSub,
+    required this.border,
+    required this.borderHighlight,
+    required this.textPrimary,
+    required this.textMuted,
+    required this.accent,
+    required this.accentOnColor,
+    required this.accentSoft,
+    required this.secondary,
+    required this.secondarySoft,
+    required this.amber,
+    required this.amberSoft,
+    required this.danger,
+    required this.dangerSoft,
+    required this.radius,
+    required this.radiusSm,
+    required this.segmentedDial,
+    required this.dotMatrixBg,
+    required this.ambientEnabled,
+  });
+
+  final AppVisualStyle style;
+  final Color bg;
+  final Color surface;
+  final Color surfaceSub;
+  final Color border;
+  final Color borderHighlight;
+  final Color textPrimary;
+  final Color textMuted;
+  final Color accent;
+  final Color accentOnColor;
+  final Color accentSoft;
+  final Color secondary;
+  final Color secondarySoft;
+  final Color amber;
+  final Color amberSoft;
+  final Color danger;
+  final Color dangerSoft;
+  final double radius;
+  final double radiusSm;
+  final bool segmentedDial;
+  final bool dotMatrixBg;
+  final bool ambientEnabled;
+
+  Color get emerald => secondary;
+  Color get emeraldSoft => secondarySoft;
+  Color get cyan => accent;
+  Color get cyanSoft => accentSoft;
+  Color get rose => danger;
+  Color get roseSoft => dangerSoft;
+
+  static const warmZenDark = MongezThemeTokens(
+    style: AppVisualStyle.warmZen,
+    bg: Color(0xFF131210),
+    surface: Color(0xFF1C1A17),
+    surfaceSub: Color(0xFF25221E),
+    border: Color(0x1CF5EBDC),
+    borderHighlight: Color(0x36F5EBDC),
+    textPrimary: Color(0xFFF5EFE6),
+    textMuted: Color(0xFFA4998A),
+    accent: Color(0xFFE8824A),
+    accentOnColor: Color(0xFF131210),
+    accentSoft: Color(0x2AE8824A),
+    secondary: Color(0xFF6CBF93),
+    secondarySoft: Color(0x266CBF93),
+    amber: Color(0xFFE8A44A),
+    amberSoft: Color(0x24E8A44A),
+    danger: Color(0xFFE66465),
+    dangerSoft: Color(0x26E66465),
+    radius: 24,
+    radiusSm: 15,
+    segmentedDial: false,
+    dotMatrixBg: false,
+    ambientEnabled: true,
+  );
+
+  static const warmZenLight = MongezThemeTokens(
+    style: AppVisualStyle.warmZen,
+    bg: Color(0xFFFAF7F2),
+    surface: Color(0xFFFFFFFF),
+    surfaceSub: Color(0xFFF2ECE3),
+    border: Color(0x1C3C2E20),
+    borderHighlight: Color(0x343C2E20),
+    textPrimary: Color(0xFF221D17),
+    textMuted: Color(0xFF7C7062),
+    accent: Color(0xFFD66832),
+    accentOnColor: Color(0xFFFFFFFF),
+    accentSoft: Color(0x22D66832),
+    secondary: Color(0xFF3A8E65),
+    secondarySoft: Color(0x223A8E65),
+    amber: Color(0xFFC97E21),
+    amberSoft: Color(0x1FC97E21),
+    danger: Color(0xFFC94444),
+    dangerSoft: Color(0x1FC94444),
+    radius: 24,
+    radiusSm: 15,
+    segmentedDial: false,
+    dotMatrixBg: false,
+    ambientEnabled: true,
+  );
+
+  static const obsidianDark = MongezThemeTokens(
+    style: AppVisualStyle.obsidian,
+    bg: Color(0xFF07080D),
+    surface: Color(0xFF0F111A),
+    surfaceSub: Color(0xFF161926),
+    border: Color(0x18FFFFFF),
+    borderHighlight: Color(0x30FFFFFF),
+    textPrimary: Color(0xFFF5F7FF),
+    textMuted: Color(0xFF848DA8),
+    accent: Color(0xFF7C6CFF),
+    accentOnColor: Color(0xFFFFFFFF),
+    accentSoft: Color(0x287C6CFF),
+    secondary: Color(0xFF2CE5A7),
+    secondarySoft: Color(0x242CE5A7),
+    amber: Color(0xFFF59E0B),
+    amberSoft: Color(0x24F59E0B),
+    danger: Color(0xFFFF5C7A),
+    dangerSoft: Color(0x24FF5C7A),
+    radius: 18,
+    radiusSm: 11,
+    segmentedDial: false,
+    dotMatrixBg: false,
+    ambientEnabled: true,
+  );
+
+  static const obsidianLight = MongezThemeTokens(
+    style: AppVisualStyle.obsidian,
+    bg: Color(0xFFF5F6FA),
+    surface: Color(0xFFFFFFFF),
+    surfaceSub: Color(0xFFEEF0F7),
+    border: Color(0x180F172A),
+    borderHighlight: Color(0x300F172A),
+    textPrimary: Color(0xFF0C1020),
+    textMuted: Color(0xFF626B84),
+    accent: Color(0xFF5B4BFF),
+    accentOnColor: Color(0xFFFFFFFF),
+    accentSoft: Color(0x205B4BFF),
+    secondary: Color(0xFF0D9F6E),
+    secondarySoft: Color(0x200D9F6E),
+    amber: Color(0xFFD97706),
+    amberSoft: Color(0x1CD97706),
+    danger: Color(0xFFE11D48),
+    dangerSoft: Color(0x1CE11D48),
+    radius: 18,
+    radiusSm: 11,
+    segmentedDial: false,
+    dotMatrixBg: false,
+    ambientEnabled: true,
+  );
+
+  static const hardwareDark = MongezThemeTokens(
+    style: AppVisualStyle.hardware,
+    bg: Color(0xFF0A0B0C),
+    surface: Color(0xFF131416),
+    surfaceSub: Color(0xFF1C1E21),
+    border: Color(0x22FFFFFF),
+    borderHighlight: Color(0x4AFFFFFF),
+    textPrimary: Color(0xFFFAFAFA),
+    textMuted: Color(0xFF8E9299),
+    accent: Color(0xFFFF5526),
+    accentOnColor: Color(0xFF0A0B0C),
+    accentSoft: Color(0x2DFF5526),
+    secondary: Color(0xFFC6FF33),
+    secondarySoft: Color(0x26C6FF33),
+    amber: Color(0xFFFFA726),
+    amberSoft: Color(0x24FFA726),
+    danger: Color(0xFFFF3B30),
+    dangerSoft: Color(0x26FF3B30),
+    radius: 12,
+    radiusSm: 8,
+    segmentedDial: true,
+    dotMatrixBg: true,
+    ambientEnabled: true,
+  );
+
+  static const hardwareLight = MongezThemeTokens(
+    style: AppVisualStyle.hardware,
+    bg: Color(0xFFEAECE8),
+    surface: Color(0xFFF7F8F5),
+    surfaceSub: Color(0xFFE0E3DD),
+    border: Color(0x240F1113),
+    borderHighlight: Color(0x4A0F1113),
+    textPrimary: Color(0xFF111315),
+    textMuted: Color(0xFF5C6168),
+    accent: Color(0xFFEA4415),
+    accentOnColor: Color(0xFFFFFFFF),
+    accentSoft: Color(0x22EA4415),
+    secondary: Color(0xFF1E7E34),
+    secondarySoft: Color(0x221E7E34),
+    amber: Color(0xFFD97706),
+    amberSoft: Color(0x1FD97706),
+    danger: Color(0xFFD92B2B),
+    dangerSoft: Color(0x1FD92B2B),
+    radius: 12,
+    radiusSm: 8,
+    segmentedDial: true,
+    dotMatrixBg: true,
+    ambientEnabled: true,
+  );
+
+  static MongezThemeTokens resolve(
+    AppVisualStyle style,
+    Brightness brightness, {
+    AccentColorPreset accentPreset = AccentColorPreset.styleDefault,
+    CornerStyle? cornerStyle,
+    bool ambientEnabled = true,
+  }) {
+    final dark = brightness == Brightness.dark;
+    var base = switch (style) {
+      AppVisualStyle.warmZen => dark ? warmZenDark : warmZenLight,
+      AppVisualStyle.obsidian => dark ? obsidianDark : obsidianLight,
+      AppVisualStyle.hardware => dark ? hardwareDark : hardwareLight,
+    };
+
+    // Custom Accent Color Override
+    Color? customAccent;
+    switch (accentPreset) {
+      case AccentColorPreset.styleDefault:
+        break;
+      case AccentColorPreset.emerald:
+        customAccent = dark ? const Color(0xFF10B981) : const Color(0xFF059669);
+        break;
+      case AccentColorPreset.ocean:
+        customAccent = dark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+        break;
+      case AccentColorPreset.indigo:
+        customAccent = dark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5);
+        break;
+      case AccentColorPreset.gold:
+        customAccent = dark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
+        break;
+      case AccentColorPreset.crimson:
+        customAccent = dark ? const Color(0xFFF43F5E) : const Color(0xFFE11D48);
+        break;
+    }
+
+    if (customAccent != null) {
+      final lum = customAccent.computeLuminance();
+      base = base.copyWith(
+        accent: customAccent,
+        accentSoft: customAccent.withValues(alpha: dark ? 0.17 : 0.13),
+        accentOnColor: lum > 0.42 ? const Color(0xFF0A0B0D) : Colors.white,
+      );
+    }
+
+    if (cornerStyle != null) {
+      final (r, rSm) = switch (cornerStyle) {
+        CornerStyle.sharp => (10.0, 7.0),
+        CornerStyle.balanced => (18.0, 12.0),
+        CornerStyle.soft => (26.0, 16.0),
+      };
+      base = base.copyWith(radius: r, radiusSm: rSm);
+    }
+
+    return base.copyWith(ambientEnabled: ambientEnabled);
+  }
+
+  @override
+  MongezThemeTokens copyWith({
+    AppVisualStyle? style,
+    Color? bg,
+    Color? surface,
+    Color? surfaceSub,
+    Color? border,
+    Color? borderHighlight,
+    Color? textPrimary,
+    Color? textMuted,
+    Color? accent,
+    Color? accentOnColor,
+    Color? accentSoft,
+    Color? secondary,
+    Color? secondarySoft,
+    Color? amber,
+    Color? amberSoft,
+    Color? danger,
+    Color? dangerSoft,
+    double? radius,
+    double? radiusSm,
+    bool? segmentedDial,
+    bool? dotMatrixBg,
+    bool? ambientEnabled,
+  }) {
+    return MongezThemeTokens(
+      style: style ?? this.style,
+      bg: bg ?? this.bg,
+      surface: surface ?? this.surface,
+      surfaceSub: surfaceSub ?? this.surfaceSub,
+      border: border ?? this.border,
+      borderHighlight: borderHighlight ?? this.borderHighlight,
+      textPrimary: textPrimary ?? this.textPrimary,
+      textMuted: textMuted ?? this.textMuted,
+      accent: accent ?? this.accent,
+      accentOnColor: accentOnColor ?? this.accentOnColor,
+      accentSoft: accentSoft ?? this.accentSoft,
+      secondary: secondary ?? this.secondary,
+      secondarySoft: secondarySoft ?? this.secondarySoft,
+      amber: amber ?? this.amber,
+      amberSoft: amberSoft ?? this.amberSoft,
+      danger: danger ?? this.danger,
+      dangerSoft: dangerSoft ?? this.dangerSoft,
+      radius: radius ?? this.radius,
+      radiusSm: radiusSm ?? this.radiusSm,
+      segmentedDial: segmentedDial ?? this.segmentedDial,
+      dotMatrixBg: dotMatrixBg ?? this.dotMatrixBg,
+      ambientEnabled: ambientEnabled ?? this.ambientEnabled,
+    );
+  }
+
+  @override
+  MongezThemeTokens lerp(ThemeExtension<MongezThemeTokens>? other, double t) {
+    if (other is! MongezThemeTokens) return this;
+    return MongezThemeTokens(
+      style: t < 0.5 ? style : other.style,
+      bg: Color.lerp(bg, other.bg, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      surfaceSub: Color.lerp(surfaceSub, other.surfaceSub, t)!,
+      border: Color.lerp(border, other.border, t)!,
+      borderHighlight: Color.lerp(borderHighlight, other.borderHighlight, t)!,
+      textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
+      textMuted: Color.lerp(textMuted, other.textMuted, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      accentOnColor: Color.lerp(accentOnColor, other.accentOnColor, t)!,
+      accentSoft: Color.lerp(accentSoft, other.accentSoft, t)!,
+      secondary: Color.lerp(secondary, other.secondary, t)!,
+      secondarySoft: Color.lerp(secondarySoft, other.secondarySoft, t)!,
+      amber: Color.lerp(amber, other.amber, t)!,
+      amberSoft: Color.lerp(amberSoft, other.amberSoft, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
+      dangerSoft: Color.lerp(dangerSoft, other.dangerSoft, t)!,
+      radius: radius + (other.radius - radius) * t,
+      radiusSm: radiusSm + (other.radiusSm - radiusSm) * t,
+      segmentedDial: t < 0.5 ? segmentedDial : other.segmentedDial,
+      dotMatrixBg: t < 0.5 ? dotMatrixBg : other.dotMatrixBg,
+      ambientEnabled: t < 0.5 ? ambientEnabled : other.ambientEnabled,
+    );
+  }
+}
+
+class MongezTheme {
+  static ThemeData build(
+    Brightness brightness, {
+    required AppVisualStyle style,
+    required bool isArabic,
+    AccentColorPreset accentPreset = AccentColorPreset.styleDefault,
+    CornerStyle? cornerStyle,
+    bool ambientEnabled = true,
+  }) {
+    final c = MongezThemeTokens.resolve(
+      style,
+      brightness,
+      accentPreset: accentPreset,
+      cornerStyle: cornerStyle,
+      ambientEnabled: ambientEnabled,
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      scaffoldBackgroundColor: c.bg,
+      splashFactory: InkSparkle.splashFactory,
+      textTheme: Typography.englishLike2021.apply(
+        bodyColor: c.textPrimary,
+        displayColor: c.textPrimary,
+      ),
+      colorScheme: ColorScheme(
+        brightness: brightness,
+        primary: c.accent,
+        onPrimary: c.accentOnColor,
+        primaryContainer: c.accentSoft,
+        onPrimaryContainer: c.accent,
+        secondary: c.secondary,
+        onSecondary: c.accentOnColor,
+        secondaryContainer: c.accentSoft,
+        onSecondaryContainer: c.accent,
+        error: c.danger,
+        onError: Colors.white,
+        surface: c.surface,
+        onSurface: c.textPrimary,
+        surfaceContainerHighest: c.surfaceSub,
+      ),
+      // High-contrast Chip theme fixes dark-on-dark ChoiceChip/FilterChip labels!
+      chipTheme: ChipThemeData(
+        backgroundColor: c.surfaceSub,
+        selectedColor: c.accentSoft,
+        checkmarkColor: c.accent,
+        deleteIconColor: c.textMuted,
+        labelStyle: WidgetStateTextStyle.resolveWith(
+          (states) => TextStyle(
+            color: states.contains(WidgetState.selected) ? c.accent : c.textPrimary,
+            fontSize: 12.5,
+            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+        secondaryLabelStyle: TextStyle(color: c.accent, fontSize: 12.5, fontWeight: FontWeight.w700),
+        side: WidgetStateBorderSide.resolveWith(
+          (states) => BorderSide(
+            color: states.contains(WidgetState.selected) ? c.accent : c.borderHighlight,
+          ),
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(c.radiusSm)),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? c.accent : c.surfaceSub,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? c.accentOnColor : c.textPrimary,
+          ),
+          side: WidgetStateProperty.all(BorderSide(color: c.borderHighlight)),
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: c.surface,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(c.radius),
+          side: BorderSide(color: c.border, width: 1),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: c.surfaceSub,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        hintStyle: TextStyle(color: c.textMuted, fontSize: 13),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(c.radiusSm),
+          borderSide: BorderSide(color: c.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(c.radiusSm),
+          borderSide: BorderSide(color: c.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(c.radiusSm),
+          borderSide: BorderSide(color: c.accent, width: 1.5),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((_) => Colors.white),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? c.accent
+              : c.borderHighlight,
+        ),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+      dividerTheme: DividerThemeData(color: c.border, thickness: 1, space: 1),
+      extensions: [c],
+    );
+  }
+}
+
+extension MongezThemeContext on BuildContext {
+  MongezThemeTokens get fc =>
+      Theme.of(this).extension<MongezThemeTokens>() ?? MongezThemeTokens.warmZenDark;
+}

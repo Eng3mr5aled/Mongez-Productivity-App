@@ -1,0 +1,744 @@
+import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
+import '../../data/models/models.dart';
+import '../../state/app_controller.dart';
+import '../widgets/alarm_and_audio_sheets.dart';
+import '../widgets/focus_ring.dart';
+
+/// Flagship Focus Studio screen:
+/// - Zero-lag: listens ONLY to timerNotifier for 1-second dial ticks!
+/// - Calm, spacious Warm Zen Studio hierarchy on Mobile (with 1-tap sheets for Alarm,
+///   Rain/Spotify, Parking Lot, and Vault Mode) and 2-column Cockpit on Desktop/Tablet.
+class FocusScreen extends StatefulWidget {
+  const FocusScreen({super.key, required this.controller});
+  final AppController controller;
+
+  @override
+  State<FocusScreen> createState() => _FocusScreenState();
+}
+
+class _FocusScreenState extends State<FocusScreen> {
+  final _parkingCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _parkingCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _showCustomTimerDialog() async {
+    final c = widget.controller;
+    final focusCtrl = TextEditingController(text: c.activeProfile.focusMinutes.toString());
+    final breakCtrl = TextEditingController(text: c.activeProfile.shortBreakMinutes.toString());
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.fc.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ctx.fc.radius),
+          side: BorderSide(color: ctx.fc.border),
+        ),
+        title: Text(c.s.customTimerTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: focusCtrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: c.s.focusMinsLabel),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: breakCtrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: c.s.breakMinsLabel),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(c.s.cancelBtn, style: TextStyle(color: ctx.fc.textMuted)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: ctx.fc.accent, foregroundColor: ctx.fc.accentOnColor),
+            onPressed: () {
+              final f = int.tryParse(focusCtrl.text) ?? 45;
+              final b = int.tryParse(breakCtrl.text) ?? 10;
+              c.setCustomTimerDurations(f, b);
+              Navigator.pop(ctx);
+            },
+            child: Text(c.s.saveBtn),
+          ),
+        ],
+      ),
+    );
+    focusCtrl.dispose();
+    breakCtrl.dispose();
+  }
+
+  Future<void> _showTaskPicker() async {
+    final c = widget.controller;
+    final openTasks = c.tasks.where((t) => !t.isCompleted).toList();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: context.fc.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(context.fc.radius)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: ctx.fc.borderHighlight,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+            Text(c.s.activeTask, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            if (openTasks.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Text(c.s.noActiveTask, style: TextStyle(color: ctx.fc.textMuted)),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: openTasks.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) {
+                    final tk = openTasks[i];
+                    final selected = tk.id == c.activeTaskId;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(ctx.fc.radiusSm),
+                      onTap: () {
+                        c.setActiveTask(tk.id);
+                        Navigator.pop(ctx);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                        decoration: BoxDecoration(
+                          color: selected ? ctx.fc.accentSoft : ctx.fc.surfaceSub,
+                          borderRadius: BorderRadius.circular(ctx.fc.radiusSm),
+                          border: Border.all(color: selected ? ctx.fc.accent : ctx.fc.border),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                              size: 18,
+                              color: selected ? ctx.fc.accent : ctx.fc.textMuted,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                tk.title,
+                                style: TextStyle(fontWeight: FontWeight.w600, color: ctx.fc.textPrimary),
+                              ),
+                            ),
+                            Text(
+                              '${tk.donePomodoros}/${tk.estPomodoros}',
+                              style: TextStyle(fontFamily: 'MongezMono', fontSize: 12, color: ctx.fc.textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final fc = context.fc;
+    final width = MediaQuery.of(context).size.width;
+    final isWide = width >= 920;
+
+    return AnimatedBuilder(
+      animation: c,
+      builder: (context, _) {
+        final presetPills = Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: fc.surface,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: fc.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final item in [
+                ('classic', '25m'),
+                ('deep', '50m'),
+                ('exam', '90m'),
+              ])
+                _PresetPill(
+                  label: item.$2,
+                  selected: c.activeProfileId == item.$1,
+                  onTap: () => c.selectProfile(item.$1),
+                ),
+              _PresetPill(
+                label: c.activeProfileId == 'custom'
+                    ? '${c.activeProfile.focusMinutes}m'
+                    : (c.isArabic ? 'تخصيص' : 'Custom'),
+                selected: c.activeProfileId == 'custom',
+                onTap: _showCustomTimerDialog,
+              ),
+            ],
+          ),
+        );
+
+        final heroStage = Column(
+          children: [
+            // Sleek Segmented Preset Bar
+            presetPills,
+            const SizedBox(height: 24),
+
+            // Isolated 1-second ValueListenableBuilder for ZERO-LAG Focus Dial + Primary Controls
+            ValueListenableBuilder<TimerTickState>(
+              valueListenable: c.timerNotifier,
+              builder: (context, tick, _) {
+                final phaseLabel = tick.phase == FocusPhase.focus
+                    ? (tick.isRunning ? c.s.deepFocusLabel : c.s.readyLabel)
+                    : c.s.breakLabel;
+
+                return Column(
+                  children: [
+                    FocusRing(
+                      progress: tick.progress,
+                      timeText: AppController.formatTime(tick.secondsLeft),
+                      phaseLabel: phaseLabel,
+                      isActive: tick.isRunning,
+                      completedCycles: c.completedCycles,
+                      cyclesPerRound: c.activeProfile.cyclesBeforeLongBreak,
+                      size: isWide ? 256 : 244,
+                      strokeWidth: 10,
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Floating Active Objective Pill
+                    InkWell(
+                      borderRadius: BorderRadius.circular(fc.radius),
+                      onTap: _showTaskPicker,
+                      child: Container(
+                        width: double.infinity,
+                        constraints: const BoxConstraints(maxWidth: 460),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                        decoration: BoxDecoration(
+                          color: fc.surface,
+                          borderRadius: BorderRadius.circular(fc.radius),
+                          border: Border.all(color: fc.border),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: fc.accentSoft,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(Icons.track_changes_rounded, size: 18, color: fc.accent),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(c.s.activeTask, style: TextStyle(fontSize: 11, color: fc.textMuted)),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    c.activeTask?.title ?? c.s.noActiveTask,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (c.activeTask != null)
+                              Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: fc.secondarySoft,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    '${c.activeTask!.donePomodoros}/${c.activeTask!.estPomodoros}',
+                                    style: TextStyle(
+                                      fontFamily: 'MongezMono',
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: fc.secondary,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else
+                              Icon(
+                                c.isArabic ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                                color: fc.textMuted,
+                                size: 20,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Sculpted Primary Action Row
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      child: Row(
+                        children: [
+                          _CircleActionBtn(
+                            tooltip: c.s.extendFive,
+                            icon: Icons.more_time_rounded,
+                            label: '+5m',
+                            onTap: () => c.extendFiveMinutes(),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: (tick.isRunning ? fc.amber : fc.accent)
+                                        .withValues(alpha: 0.30),
+                                    blurRadius: 18,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ],
+                              ),
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: tick.isRunning ? fc.amber : fc.accent,
+                                  foregroundColor: fc.accentOnColor,
+                                  padding: const EdgeInsets.symmetric(vertical: 16),
+                                  shape: const StadiumBorder(),
+                                ),
+                                onPressed: () =>
+                                    tick.isRunning ? c.pauseFocus() : c.startOrResumeFocus(),
+                                icon: Icon(
+                                  tick.isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                  size: 22,
+                                ),
+                                label: Text(
+                                  tick.isRunning ? c.s.pauseFocus : c.s.startFocus,
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          _CircleActionBtn(
+                            tooltip: c.s.endFocus,
+                            icon: Icons.stop_rounded,
+                            color: fc.danger,
+                            onTap: () => c.endFocusSession(completed: false),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+
+            const SizedBox(height: 24),
+
+            // 4-Tile Tactile Studio Dock (Alarm · Rain & Spotify · Parking Lot · Vault/Desk)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 2.35,
+                children: [
+                  _StudioActionTile(
+                    icon: Icons.alarm_rounded,
+                    title: c.s.alarmTitle,
+                    subtitle: c.alarmEnabled
+                        ? (c.isArabic ? 'شغال · تلقائي' : 'ON · Auto-Cycle')
+                        : (c.isArabic ? 'مقفول' : 'Muted'),
+                    active: c.alarmEnabled,
+                    accent: fc.accent,
+                    onTap: () => MongezSheets.showAlarmSheet(context, c),
+                  ),
+                  _StudioActionTile(
+                    icon: c.soundService.current != FocusSoundscape.off
+                        ? Icons.water_drop_rounded
+                        : Icons.music_note_rounded,
+                    title: c.isArabic ? 'مطر و Spotify' : 'Rain & Spotify',
+                    subtitle: c.soundService.current != FocusSoundscape.off
+                        ? (c.isArabic ? 'الصوت شغال' : 'Audio Playing')
+                        : (c.spotifyPlaylists.isNotEmpty
+                            ? c.selectedSpotifyPlaylist?.title ?? 'Spotify'
+                            : (c.isArabic ? 'صامت' : 'Off')),
+                    active: c.soundService.current != FocusSoundscape.off || c.autoSpotifyOnFocus,
+                    accent: fc.secondary,
+                    onTap: () => MongezSheets.showAudioSpotifySheet(context, c),
+                  ),
+                  _StudioActionTile(
+                    icon: Icons.lightbulb_outline_rounded,
+                    title: c.s.parkingTitle,
+                    subtitle: c.isArabic
+                        ? '${c.parkingNotes.length} فكرة محفوظة'
+                        : '${c.parkingNotes.length} captured',
+                    active: c.parkingNotes.isNotEmpty,
+                    accent: fc.amber,
+                    onTap: () => MongezSheets.showParkingLotSheet(context, c),
+                  ),
+                  _StudioActionTile(
+                    icon: c.localRole == DeviceRole.tablet
+                        ? Icons.tablet_mac_rounded
+                        : Icons.lock_outline_rounded,
+                    title: c.localRole == DeviceRole.tablet ? c.s.deskModeBtn : c.s.vaultModeBtn,
+                    subtitle: c.remotePhoneDnd
+                        ? (c.isArabic ? 'DND شغال 🔒' : 'DND Active 🔒')
+                        : (c.isArabic ? '${c.mutedAppsCount} تطبيق مقفول' : '${c.mutedAppsCount} muted'),
+                    active: c.remotePhoneDnd,
+                    accent: fc.danger,
+                    onTap: () {
+                      if (c.localRole == DeviceRole.tablet) {
+                        c.setTabletDeskMode(true);
+                      } else {
+                        c.setPhoneVaultOpen(true);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+
+        if (!isWide) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 28),
+            child: Center(child: heroStage),
+          );
+        }
+
+        // Wide Desktop / Tablet Landscape 2-Column Cockpit
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(22),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 7,
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+                    child: Center(child: heroStage),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                flex: 5,
+                child: Column(
+                  children: [
+                    // Live Remote Phone Control Quick Card
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(Icons.shield_outlined, size: 18, color: fc.accent),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(c.s.shieldTitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                                ),
+                                Switch(
+                                  value: c.remotePhoneDnd,
+                                  onChanged: (v) => c.togglePhoneDndNow(forceValue: v),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            for (final app in c.managedApps.take(5))
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 7),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: fc.surfaceSub,
+                                    borderRadius: BorderRadius.circular(fc.radiusSm),
+                                    border: Border.all(color: fc.border),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        app.isMuted ? Icons.notifications_off_outlined : Icons.notifications_none_rounded,
+                                        size: 16,
+                                        color: app.isMuted ? fc.danger : fc.secondary,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(app.appLabel, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                                      ),
+                                      Switch(
+                                        value: app.isMuted,
+                                        onChanged: (_) => c.toggleAppMuted(app.packageName),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    // Inline Quick Parking Lot for Desktop
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(c.s.parkingTitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _parkingCtrl,
+                                    onSubmitted: (v) {
+                                      c.addParkingNote(v);
+                                      _parkingCtrl.clear();
+                                    },
+                                    decoration: InputDecoration(hintText: c.s.parkingHint),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                IconButton.filled(
+                                  style: IconButton.styleFrom(backgroundColor: fc.accent, foregroundColor: fc.accentOnColor),
+                                  onPressed: () {
+                                    c.addParkingNote(_parkingCtrl.text);
+                                    _parkingCtrl.clear();
+                                  },
+                                  icon: const Icon(Icons.add_rounded),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            for (final n in c.parkingNotes.take(4))
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Row(
+                                  children: [
+                                    Expanded(child: Text(n.content, style: const TextStyle(fontSize: 12.5))),
+                                    IconButton(
+                                      iconSize: 16,
+                                      onPressed: () => c.convertParkingToTask(n),
+                                      icon: Icon(Icons.arrow_upward_rounded, color: fc.secondary),
+                                    ),
+                                    IconButton(
+                                      iconSize: 16,
+                                      onPressed: () => c.deleteParkingNote(n.id),
+                                      icon: Icon(Icons.close_rounded, color: fc.textMuted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PresetPill extends StatelessWidget {
+  const _PresetPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? fc.accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'MongezMono',
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? fc.accentOnColor : fc.textMuted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CircleActionBtn extends StatelessWidget {
+  const _CircleActionBtn({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+    this.label,
+    this.color,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? label;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            color: fc.surface,
+            shape: BoxShape.circle,
+            border: Border.all(color: fc.border),
+          ),
+          alignment: Alignment.center,
+          child: label != null
+              ? Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    label!,
+                    style: TextStyle(
+                      fontFamily: 'MongezMono',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: color ?? fc.textPrimary,
+                    ),
+                  ),
+                )
+              : Icon(icon, size: 22, color: color ?? fc.textPrimary),
+        ),
+      ),
+    );
+  }
+}
+
+class _StudioActionTile extends StatelessWidget {
+  const _StudioActionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.active,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool active;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    return InkWell(
+      borderRadius: BorderRadius.circular(fc.radiusSm),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+        decoration: BoxDecoration(
+          color: fc.surface,
+          borderRadius: BorderRadius.circular(fc.radiusSm),
+          border: Border.all(color: active ? accent.withValues(alpha: 0.45) : fc.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: active ? accent.withValues(alpha: 0.16) : fc.surfaceSub,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(icon, size: 18, color: active ? accent : fc.textMuted),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: active ? accent : fc.textMuted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

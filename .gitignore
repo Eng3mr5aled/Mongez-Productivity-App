@@ -1,0 +1,58 @@
+# Build artifacts & caches
+**/build/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/.pub-cache/
+**/.pub/
+**/doc/api/
+
+# Android / Gradle / Native C++
+**/android/.gradle/
+**/android/local.properties
+**/android/captures/
+**/android/gradlew.bat.bak
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+**/android/.cxx/
+**/android/app/.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.jks
+*.keystore
+key.properties
+
+# Windows / Visual Studio / CMake
+**/windows/flutter/ephemeral/
+*.exe
+*.dll
+*.pdb
+*.obj
+*.ilk
+
+# Packaged Release Binaries (attach to GitHub Releases instead of git history)
+releases/*.apk
+releases/*.zip
+releases/Mongez-Windows-x64/
+
+# Local SQLite databases & backups
+*.db
+*.db-wal
+*.db-shm
+mongez_backup_*.json
+
+# IDE & OS files
+.vscode/
+.idea/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

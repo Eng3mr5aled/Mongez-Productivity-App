@@ -1,0 +1,312 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:flutter/services.dart';
+import '../data/models/models.dart';
+
+/// Native Android bridge connecting Flutter to:
+/// - MongezNotificationListenerService (per-app mute, quarantine & VIP WhatsApp reader/reply)
+/// - MongezFocusForegroundService (Samsung Live Upper Chronometer + 800ms Social App Lock)
+/// - MongezPomodoroWidgetProvider & MongezTasksWidgetProvider (Home Screen Widgets)
+/// - MongezAlarmReceiver (AlarmManager scheduled daily study alarms)
+class AndroidBridge {
+  static const _method = MethodChannel('com.mongez.app/native');
+  static const _events = EventChannel('com.mongez.app/events');
+
+  final _quarantineController = StreamController<QuarantinedNotification>.broadcast();
+  final _blockedAppOpenedController = StreamController<String>.broadcast();
+  final _sharedNoteController = StreamController<Map<String, dynamic>>.broadcast();
+  final _waVipMessageController = StreamController<WhatsAppVipMessage>.broadcast();
+  final _openVaultController = StreamController<String>.broadcast();
+  final _notifTimerActionController = StreamController<String>.broadcast();
+  StreamSubscription<dynamic>? _eventSub;
+
+  Stream<QuarantinedNotification> get onNotificationQuarantined => _quarantineController.stream;
+  Stream<String> get onBlockedAppOpened => _blockedAppOpenedController.stream;
+  Stream<Map<String, dynamic>> get onSharedNoteReceived => _sharedNoteController.stream;
+  Stream<WhatsAppVipMessage> get onWaVipMessage => _waVipMessageController.stream;
+  Stream<String> get onOpenDeepFocusVault => _openVaultController.stream;
+  Stream<String> get onNotifTimerAction => _notifTimerActionController.stream;
+
+  bool get isSupported => Platform.isAndroid;
+
+  void startListening() {
+    if (!isSupported) return;
+    _eventSub?.cancel();
+    _eventSub = _events.receiveBroadcastStream().listen(
+      (event) {
+        if (event is! Map) return;
+        final type = event['type'] as String?;
+        switch (type) {
+          case 'quarantined':
+            _quarantineController.add(
+              QuarantinedNotification(
+                id: (event['id'] as String?) ?? 'q_${DateTime.now().microsecondsSinceEpoch}',
+                packageName: (event['packageName'] as String?) ?? '',
+                appLabel: (event['appLabel'] as String?) ?? '',
+                sender: (event['sender'] as String?) ?? '',
+                bodyPreview: (event['bodyPreview'] as String?) ?? '',
+                receivedAt: DateTime.fromMillisecondsSinceEpoch(
+                  (event['receivedAt'] as int?) ?? DateTime.now().millisecondsSinceEpoch,
+                ),
+              ),
+            );
+            break;
+          case 'blocked_app_opened':
+            final appLabel = (event['appLabel'] as String?) ?? '';
+            if (appLabel.isNotEmpty) _blockedAppOpenedController.add(appLabel);
+            break;
+          case 'open_deep_focus_vault':
+            _openVaultController.add((event['appLabel'] as String?) ?? '');
+            break;
+          case 'shared_note':
+            _sharedNoteController.add(Map<String, dynamic>.from(event));
+            break;
+          case 'wa_vip_message':
+            _waVipMessageController.add(WhatsAppVipMessage.fromMap(Map<String, dynamic>.from(event)));
+            break;
+          case 'notif_timer_action':
+            final action = (event['action'] as String?) ?? '';
+            if (action.isNotEmpty) _notifTimerActionController.add(action);
+            break;
+        }
+      },
+      onError: (_) {},
+    );
+  }
+
+  Future<AndroidPermissionState> getDeviceStatus() async {
+    if (!isSupported) return const AndroidPermissionState();
+    try {
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>('getDeviceStatus');
+      if (res == null) return const AndroidPermissionState();
+      return AndroidPermissionState.fromMap(res);
+    } catch (_) {
+      return const AndroidPermissionState();
+    }
+  }
+
+  Future<List<ManagedApp>> getInstalledApps() async {
+    if (!isSupported) return const [];
+    try {
+      final res = await _method.invokeMethod<List<dynamic>>('getInstalledApps');
+      if (res == null) return const [];
+      return res.whereType<Map<dynamic, dynamic>>().map((m) {
+        return ManagedApp(
+          packageName: (m['packageName'] as String?) ?? '',
+          appLabel: (m['appLabel'] as String?) ?? '',
+          category: (m['category'] as String?) ?? 'Other',
+        );
+      }).where((a) => a.packageName.isNotEmpty).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> syncShieldRules({
+    required List<String> mutedPackages,
+    required List<String> vipKeywords,
+    required List<String> waVipChats,
+    required bool focusActive,
+    required bool antiPickupEnabled,
+  }) async {
+    if (!isSupported) return;
+    try {
+      await _method.invokeMethod('setShieldRules', {
+        'mutedPackages': mutedPackages,
+        'vipKeywords': vipKeywords,
+        'waVipChats': waVipChats,
+        'focusActive': focusActive,
+        'antiPickupEnabled': antiPickupEnabled,
+      });
+    } catch (_) {}
+  }
+
+  Future<bool> setDndEnabled(bool enabled) async {
+    if (!isSupported) return false;
+    try {
+      final ok = await _method.invokeMethod<bool>('setDndEnabled', {'enabled': enabled});
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> updateForegroundFocusNotification({
+    required bool active,
+    required String title,
+    required String subtitle,
+    int endEpochMs = 0,
+    int totalSeconds = 3000,
+    int elapsedSeconds = 0,
+    bool isRunning = true,
+  }) async {
+    if (!isSupported) return;
+    try {
+      await _method.invokeMethod('updateForegroundService', {
+        'active': active,
+        'title': title,
+        'subtitle': subtitle,
+        'endEpochMs': endEpochMs,
+        'totalSeconds': totalSeconds,
+        'elapsedSeconds': elapsedSeconds,
+        'isRunning': isRunning,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> updateHomeWidgets({
+    required String timerText,
+    required String phaseLabel,
+    required String activeTask,
+    required List<String> tasks,
+    required int doneCount,
+    required int totalCount,
+  }) async {
+    if (!isSupported) return;
+    try {
+      await _method.invokeMethod('updateHomeWidgets', {
+        'timerText': timerText,
+        'phaseLabel': phaseLabel,
+        'activeTask': activeTask,
+        'tasks': tasks,
+        'doneCount': doneCount,
+        'totalCount': totalCount,
+      });
+    } catch (_) {}
+  }
+
+  Future<bool> replyWhatsAppChat(String chatName, String message) async {
+    if (!isSupported) return false;
+    try {
+      final ok = await _method.invokeMethod<bool>('replyWhatsAppChat', {
+        'chatName': chatName,
+        'message': message,
+      });
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> scheduleDailyAlarm({
+    required int id,
+    required int hour,
+    required int minute,
+    required String label,
+  }) async {
+    if (!isSupported) return;
+    try {
+      await _method.invokeMethod('scheduleDailyAlarm', {
+        'id': id,
+        'hour': hour,
+        'minute': minute,
+        'label': label,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> cancelDailyAlarm(int id) async {
+    if (!isSupported) return;
+    try {
+      await _method.invokeMethod('cancelDailyAlarm', {'id': id});
+    } catch (_) {}
+  }
+
+  Future<List<QuarantinedNotification>> drainPendingQuarantined() async {
+    if (!isSupported) return const [];
+    try {
+      final res = await _method.invokeMethod<List<dynamic>>('drainPendingQuarantined');
+      if (res == null) return const [];
+      return res.whereType<Map<dynamic, dynamic>>().map((e) {
+        return QuarantinedNotification(
+          id: (e['id'] as String?) ?? 'q_${DateTime.now().microsecondsSinceEpoch}',
+          packageName: (e['packageName'] as String?) ?? '',
+          appLabel: (e['appLabel'] as String?) ?? '',
+          sender: (e['sender'] as String?) ?? '',
+          bodyPreview: (e['bodyPreview'] as String?) ?? '',
+          receivedAt: DateTime.fromMillisecondsSinceEpoch(
+            (e['receivedAt'] as int?) ?? DateTime.now().millisecondsSinceEpoch,
+          ),
+        );
+      }).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<WhatsAppVipMessage>> drainPendingWaMessages() async {
+    if (!isSupported) return const [];
+    try {
+      final res = await _method.invokeMethod<List<dynamic>>('drainPendingWaMessages');
+      if (res == null) return const [];
+      return res
+          .whereType<Map<dynamic, dynamic>>()
+          .map((e) => WhatsAppVipMessage.fromMap(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> dispatchMediaControl(String action) async {
+    if (!isSupported) return;
+    try {
+      await _method.invokeMethod('dispatchMediaControl', {'action': action});
+    } catch (_) {}
+  }
+
+  Future<void> triggerNativeAlarm({
+    required bool useSystemRingtone,
+    required bool vibrate,
+    required String title,
+    required String body,
+  }) async {
+    if (!isSupported) return;
+    try {
+      await _method.invokeMethod('triggerNativeAlarm', {
+        'useSystemRingtone': useSystemRingtone,
+        'vibrate': vibrate,
+        'title': title,
+        'body': body,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> stopNativeAlarm() async {
+    if (!isSupported) return;
+    try {
+      await _method.invokeMethod('stopNativeAlarm');
+    } catch (_) {}
+  }
+
+  Future<List<Map<String, dynamic>>> drainPendingSharedNotes() async {
+    if (!isSupported) return const [];
+    try {
+      final res = await _method.invokeMethod<List<dynamic>>('drainPendingSharedNotes');
+      if (res == null) return const [];
+      return res
+          .whereType<Map<dynamic, dynamic>>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> openPermissionSettings(String permissionType) async {
+    if (!isSupported) return;
+    try {
+      await _method.invokeMethod('openPermissionSettings', {'type': permissionType});
+    } catch (_) {}
+  }
+
+  Future<void> dispose() async {
+    await _eventSub?.cancel();
+    await _quarantineController.close();
+    await _blockedAppOpenedController.close();
+    await _sharedNoteController.close();
+    await _waVipMessageController.close();
+    await _openVaultController.close();
+    await _notifTimerActionController.close();
+  }
+}
