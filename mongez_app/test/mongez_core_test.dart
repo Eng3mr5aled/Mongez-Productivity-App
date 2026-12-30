@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mongez/core/utils/aes_gcm.dart';
 import 'package:mongez/core/utils/sound_generator.dart';
 import 'package:mongez/data/db/database_service.dart';
 import 'package:mongez/data/models/models.dart';
@@ -7,6 +9,36 @@ import 'package:mongez/services/lan_sync_service.dart';
 import 'package:mongez/services/sync_transport.dart';
 
 void main() {
+  test('AesGcm256 matches official NIST SP 800-38D Test Case 15 vector and rejects tampering', () {
+    // Official NIST SP 800-38D Test Case 15 (AES-256-GCM):
+    // Key = 32 zero bytes, IV = 12 zero bytes, PT = 16 zero bytes, AAD = empty
+    // Expected CT  = cea7403d4d606b6e074ec5d3baf39d18
+    // Expected Tag = d0d1c8a799996bf0265b98b5d48ab919
+    final key = Uint8List(32);
+    final iv = Uint8List(12);
+    final pt = Uint8List(16);
+    final enc = AesGcm256.encrypt(key: key, iv: iv, plaintext: pt);
+
+    String toHex(Uint8List b) => b.map((v) => v.toRadixString(16).padLeft(2, '0')).join();
+    expect(toHex(enc.ciphertext), 'cea7403d4d606b6e074ec5d3baf39d18');
+    expect(toHex(enc.tag), 'd0d1c8a799996bf0265b98b5d48ab919');
+
+    // High-level sealString / openString round-trip & tamper rejection
+    final derived = AesGcm256.deriveKey('test-shared-secret-256');
+    final packet = AesGcm256.sealString(key: derived, plaintext: '{"msg":"مرحبا يا هندسة"}');
+    expect(packet['v'], 2);
+    expect(AesGcm256.openString(key: derived, packet: packet), '{"msg":"مرحبا يا هندسة"}');
+
+    // Flip 1 character in ciphertext -> MUST return null!
+    final tampered = Map<String, dynamic>.from(packet);
+    final ct = tampered['ct'] as String;
+    tampered['ct'] = (ct[0] == 'A' ? 'B' : 'A') + ct.substring(1);
+    expect(AesGcm256.openString(key: derived, packet: tampered), isNull);
+
+    // Wrong AAD -> MUST return null!
+    expect(AesGcm256.openString(key: derived, packet: packet, aad: 'wrong-aad'), isNull);
+  });
+
   test('OfflineSoundGenerator produces valid RIFF WAVE PCM clips including all Alarm tones', () {
     for (final wav in [
       OfflineSoundGenerator.generateSoftRain(seconds: 1),

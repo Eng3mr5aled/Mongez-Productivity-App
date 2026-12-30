@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.Process
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -34,7 +35,6 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
-import java.util.Calendar
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
@@ -207,41 +207,11 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun scheduleNativeDailyAlarm(id: Int, hour: Int, minute: Int, label: String) {
-        val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(this, MongezAlarmReceiver::class.java).apply {
-            putExtra(MongezAlarmReceiver.EXTRA_LABEL, label)
-            putExtra(MongezAlarmReceiver.EXTRA_ID, id)
-        }
-        val pi = PendingIntent.getBroadcast(
-            this,
-            id,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            if (timeInMillis <= System.currentTimeMillis()) {
-                add(Calendar.DAY_OF_YEAR, 1)
-            }
-        }
-        try {
-            am.setRepeating(AlarmManager.RTC_WAKEUP, cal.timeInMillis, AlarmManager.INTERVAL_DAY, pi)
-        } catch (_: Exception) {
-        }
+        MongezAlarmScheduler.scheduleNext(this, id, hour, minute, label, persist = true)
     }
 
     private fun cancelNativeDailyAlarm(id: Int) {
-        val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(this, MongezAlarmReceiver::class.java)
-        val pi = PendingIntent.getBroadcast(
-            this,
-            id,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        am.cancel(pi)
+        MongezAlarmScheduler.cancel(this, id)
     }
 
     private fun createAlarmChannel() {
@@ -357,11 +327,26 @@ class MainActivity : FlutterActivity() {
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
             status == BatteryManager.BATTERY_STATUS_FULL
 
+        val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val exactAlarm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            am.canScheduleExactAlarms()
+        } else {
+            true
+        }
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val batteryUnrestricted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            pm.isIgnoringBatteryOptimizations(packageName)
+        } else {
+            true
+        }
+
         return mapOf(
             "notificationListener" to isNotificationListenerEnabled(),
             "dndAccess" to dndAccess,
             "usageStats" to isUsageStatsGranted(),
             "overlay" to Settings.canDrawOverlays(this),
+            "exactAlarm" to exactAlarm,
+            "batteryUnrestricted" to batteryUnrestricted,
             "batteryLevel" to pct,
             "isCharging" to charging,
             "isDndActive" to isDndActive
@@ -485,12 +470,31 @@ class MainActivity : FlutterActivity() {
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:$packageName")
             )
+            "exact_alarm" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))
+            } else {
+                Intent(Settings.ACTION_SETTINGS)
+            }
+            "battery" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+            } else {
+                Intent(Settings.ACTION_SETTINGS)
+            }
             else -> Intent(Settings.ACTION_SETTINGS)
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             startActivity(intent)
         } catch (_: Exception) {
+            if (type == "battery" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                try {
+                    startActivity(
+                        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 

@@ -182,6 +182,33 @@ class _DevicesScreenState extends State<DevicesScreen> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: fc.secondarySoft,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.lock_rounded, size: 12, color: fc.secondary),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  c.s.lanEncryptedBadge,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: fc.secondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         Directionality(
                           textDirection: TextDirection.ltr,

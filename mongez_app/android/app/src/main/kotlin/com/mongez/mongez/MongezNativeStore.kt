@@ -32,6 +32,9 @@ object MongezNativeStore {
     private const val KEY_W_TASKS_JSON = "w_tasks_json"
     private const val KEY_W_TASKS_DONE = "w_tasks_done"
     private const val KEY_W_TASKS_TOTAL = "w_tasks_total"
+    private const val KEY_SAVED_ALARMS = "saved_daily_alarms_json"
+
+    data class SavedAlarm(val id: Int, val hour: Int, val minute: Int, val label: String)
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -118,6 +121,56 @@ object MongezNativeStore {
         } catch (_: Exception) {
         }
         return Triple(out, done, total)
+    }
+
+    @Synchronized
+    fun saveScheduledAlarm(context: Context, id: Int, hour: Int, minute: Int, label: String) {
+        val current = getSavedAlarms(context).filter { it.id != id } + SavedAlarm(id, hour, minute, label)
+        val arr = JSONArray()
+        for (a in current) {
+            arr.put(JSONObject().apply {
+                put("id", a.id)
+                put("hour", a.hour)
+                put("minute", a.minute)
+                put("label", a.label)
+            })
+        }
+        prefs(context).edit().putString(KEY_SAVED_ALARMS, arr.toString()).apply()
+    }
+
+    @Synchronized
+    fun removeScheduledAlarm(context: Context, id: Int) {
+        val current = getSavedAlarms(context).filter { it.id != id }
+        val arr = JSONArray()
+        for (a in current) {
+            arr.put(JSONObject().apply {
+                put("id", a.id)
+                put("hour", a.hour)
+                put("minute", a.minute)
+                put("label", a.label)
+            })
+        }
+        prefs(context).edit().putString(KEY_SAVED_ALARMS, arr.toString()).apply()
+    }
+
+    fun getSavedAlarms(context: Context): List<SavedAlarm> {
+        val out = mutableListOf<SavedAlarm>()
+        try {
+            val arr = JSONArray(prefs(context).getString(KEY_SAVED_ALARMS, "[]"))
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(
+                    SavedAlarm(
+                        id = o.getInt("id"),
+                        hour = o.getInt("hour"),
+                        minute = o.getInt("minute"),
+                        label = o.optString("label", "مُنجِز")
+                    )
+                )
+            }
+        } catch (_: Exception) {
+        }
+        return out
     }
 
     fun emitOrQueueQuarantined(context: Context, payload: Map<String, Any>) {

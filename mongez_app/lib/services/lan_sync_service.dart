@@ -3,14 +3,15 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
+import '../core/utils/aes_gcm.dart';
 import '../data/models/models.dart';
 import 'sync_transport.dart';
 
 /// Pure-Dart Private LAN Multi-Device Sync Engine.
 /// - UDP LAN Auto-Discovery (port 45891)
-/// - HTTP Pairing Endpoint (POST /pair) using 6-digit PIN + 256-bit shared secret
-/// - HMAC-SHA256 Authenticated WebSocket Mesh (port 45892)
-/// Works 100% locally on Wi-Fi across Windows 11, Android Phone, and Android Tablet.
+/// - HTTP Pairing Endpoint (POST /pair) with PIN-derived AES-256-GCM encrypted key exchange
+/// - End-to-End AES-256-GCM Encrypted + HMAC-Authenticated WebSocket Mesh (port 45892)
+/// Safe on shared university / campus Wi-Fi and home networks.
 class LanSyncService implements SyncTransport {
   static const int discoveryPort = 45891;
   static const int defaultWsPort = 45892;
@@ -226,6 +227,15 @@ class LanSyncService implements SyncTransport {
     _pairedById[paired.id] = paired;
     onNewDevicePaired?.call(paired);
 
+    // Protect the newly generated sharedSecret with PIN-derived AES-256-GCM
+    final pairNonce = _generateSecret();
+    final pairKey = AesGcm256.deriveKey('$pin:$pairNonce', context: 'mongez-pair-v2');
+    final sealedSecret = AesGcm256.sealString(
+      key: pairKey,
+      plaintext: secret,
+      aad: 'mongez-pair-secret',
+    );
+
     req.response
       ..statusCode = HttpStatus.ok
       ..headers.contentType = ContentType.json
@@ -236,7 +246,8 @@ class LanSyncService implements SyncTransport {
         'platform': Platform.isWindows ? 'windows' : 'android',
         'host': _localIp,
         'port': _serverPort,
-        'sharedSecret': secret,
+        'pairNonce': pairNonce,
+        'sealedSecret': sealedSecret,
       }));
     await req.response.close();
 
@@ -252,6 +263,15 @@ class LanSyncService implements SyncTransport {
     final device = _pairedById[remoteId];
     if (device == null) {
       req.response.statusCode = HttpStatus.unauthorized;
+      await req.response.close();
+      return;
+    }
+
+    // Reject stale handshake timestamps (> 2 minutes skew) to prevent replay attacks
+    final parsedTs = int.tryParse(ts);
+    if (parsedTs == null ||
+        (DateTime.now().millisecondsSinceEpoch - parsedTs).abs() > 120_000) {
+      req.response.statusCode = HttpStatus.forbidden;
       await req.response.close();
       return;
     }
@@ -283,10 +303,14 @@ class LanSyncService implements SyncTransport {
           final peer = _pairedById[peerId];
           if (peer == null) return;
 
-          final envelopeJson = map['envelope'] as String?;
-          final sig = map['sig'] as String?;
-          if (envelopeJson == null || sig == null) return;
-          if (_signPayload(peer.sharedSecret, envelopeJson) != sig) return;
+          // Decrypt & verify AES-256-GCM authenticated packet
+          final aesKey = AesGcm256.deriveKey(peer.sharedSecret);
+          final envelopeJson = AesGcm256.openString(
+            key: aesKey,
+            packet: map,
+            aad: 'mongez-ws-v2',
+          );
+          if (envelopeJson == null) return;
 
           final env = SyncEnvelope.fromJson(
             jsonDecode(envelopeJson) as Map<String, dynamic>,
@@ -369,6 +393,23 @@ class LanSyncService implements SyncTransport {
 
       final body = await utf8.decoder.bind(res).join();
       final data = jsonDecode(body) as Map<String, dynamic>;
+
+      String? secret;
+      if (data['sealedSecret'] is Map && data['pairNonce'] is String) {
+        final pairKey = AesGcm256.deriveKey(
+          '${pin.trim()}:${data['pairNonce']}',
+          context: 'mongez-pair-v2',
+        );
+        secret = AesGcm256.openString(
+          key: pairKey,
+          packet: Map<String, dynamic>.from(data['sealedSecret'] as Map),
+          aad: 'mongez-pair-secret',
+        );
+      } else if (data['sharedSecret'] is String) {
+        secret = data['sharedSecret'] as String;
+      }
+      if (secret == null || secret.isEmpty) return null;
+
       final paired = PairedDevice(
         id: data['deviceId'] as String,
         name: (data['name'] as String?) ?? 'Mongez Device',
@@ -379,7 +420,7 @@ class LanSyncService implements SyncTransport {
         platform: (data['platform'] as String?) ?? 'windows',
         host: host,
         port: (data['port'] as int?) ?? port,
-        sharedSecret: data['sharedSecret'] as String,
+        sharedSecret: secret,
         isOnline: false,
         lastSeenAt: DateTime.now(),
       );
@@ -399,8 +440,13 @@ class LanSyncService implements SyncTransport {
     for (final entry in _activeSockets.entries.toList()) {
       final peer = _pairedById[entry.key];
       if (peer == null) continue;
-      final sig = _signPayload(peer.sharedSecret, encodedEnvelope);
-      final wire = jsonEncode({'envelope': encodedEnvelope, 'sig': sig});
+      final aesKey = AesGcm256.deriveKey(peer.sharedSecret);
+      final sealed = AesGcm256.sealString(
+        key: aesKey,
+        plaintext: encodedEnvelope,
+        aad: 'mongez-ws-v2',
+      );
+      final wire = jsonEncode(sealed);
       try {
         entry.value.add(wire);
       } catch (_) {

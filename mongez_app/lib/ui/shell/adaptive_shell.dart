@@ -40,8 +40,8 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     super.initState();
     final c = widget.controller;
     _screens = [
-      FocusScreen(controller: c),
-      TasksScreen(controller: c),
+      FocusScreen(controller: c, onNavigateTab: (idx) => setState(() => _tab = idx)),
+      TasksScreen(controller: c, onNavigateTab: (idx) => setState(() => _tab = idx)),
       NotesScreen(controller: c),
       ShieldScreen(controller: c),
       AnalyticsScreen(controller: c),
@@ -158,39 +158,41 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: c.onlineDeviceIds.isNotEmpty ? fc.secondarySoft : fc.surfaceSub,
-                                          borderRadius: BorderRadius.circular(999),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Container(
-                                              width: 6,
-                                              height: 6,
-                                              decoration: BoxDecoration(
-                                                color: c.onlineDeviceIds.isNotEmpty ? fc.secondary : fc.textMuted,
-                                                shape: BoxShape.circle,
+                                      if (isDesktop || _tab == 0) ...[
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: c.onlineDeviceIds.isNotEmpty ? fc.secondarySoft : fc.surfaceSub,
+                                            borderRadius: BorderRadius.circular(999),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Container(
+                                                width: 6,
+                                                height: 6,
+                                                decoration: BoxDecoration(
+                                                  color: c.onlineDeviceIds.isNotEmpty ? fc.secondary : fc.textMuted,
+                                                  shape: BoxShape.circle,
+                                                ),
                                               ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              c.onlineDeviceIds.isNotEmpty
-                                                  ? '${c.onlineDeviceIds.length + 1} Sync'
-                                                  : 'Local',
-                                              style: TextStyle(
-                                                fontFamily: 'MongezMono',
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: c.onlineDeviceIds.isNotEmpty ? fc.secondary : fc.textMuted,
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                c.onlineDeviceIds.isNotEmpty
+                                                    ? '${c.onlineDeviceIds.length + 1} Sync'
+                                                    : 'Local',
+                                                style: TextStyle(
+                                                  fontFamily: 'MongezMono',
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: c.onlineDeviceIds.isNotEmpty ? fc.secondary : fc.textMuted,
+                                                ),
                                               ),
-                                            ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ],
                                   ),
                                   if (isDesktop)
@@ -198,6 +200,64 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                                 ],
                               ),
                             ),
+
+                            // Live Interactive Mini-Timer Pill visible on ANY other tab!
+                            if (_tab != 0)
+                              ValueListenableBuilder<TimerTickState>(
+                                valueListenable: c.timerNotifier,
+                                builder: (context, tick, _) {
+                                  if (!tick.isRunning && tick.secondsLeft == tick.totalSeconds) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return Padding(
+                                    padding: const EdgeInsetsDirectional.only(end: 6),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(999),
+                                      onTap: () => setState(() => _tab = 0),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                        decoration: BoxDecoration(
+                                          color: tick.isRunning ? fc.accentSoft : fc.surfaceSub,
+                                          borderRadius: BorderRadius.circular(999),
+                                          border: Border.all(
+                                            color: tick.isRunning ? fc.accent : fc.borderHighlight,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            GestureDetector(
+                                              onTap: () => tick.isRunning
+                                                  ? c.pauseFocus()
+                                                  : c.startOrResumeFocus(),
+                                              child: Icon(
+                                                tick.isRunning
+                                                    ? Icons.pause_rounded
+                                                    : Icons.play_arrow_rounded,
+                                                size: 16,
+                                                color: tick.isRunning ? fc.accent : fc.secondary,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Directionality(
+                                              textDirection: TextDirection.ltr,
+                                              child: Text(
+                                                AppController.formatTime(tick.secondsLeft),
+                                                style: TextStyle(
+                                                  fontFamily: 'MongezMono',
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: tick.isRunning ? fc.accent : fc.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
 
                             if (isDesktop) ...[
                               OutlinedButton.icon(

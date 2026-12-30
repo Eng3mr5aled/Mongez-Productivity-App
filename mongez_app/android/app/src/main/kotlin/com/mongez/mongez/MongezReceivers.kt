@@ -1,5 +1,6 @@
 package com.mongez.mongez
 
+import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -13,6 +14,80 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
+import java.util.Calendar
+
+/**
+ * Shared exact-alarm scheduler that:
+ * 1. Persists alarms to MongezNativeStore so they survive device reboots.
+ * 2. Uses setExactAndAllowWhileIdle when Exact Alarm permission is granted
+ *    (Android 12/14/15+), with safe setAndAllowWhileIdle fallback if denied.
+ * 3. Re-schedules the next day's occurrence automatically after each ring.
+ */
+object MongezAlarmScheduler {
+    fun scheduleNext(context: Context, id: Int, hour: Int, minute: Int, label: String, persist: Boolean = true) {
+        if (persist) {
+            MongezNativeStore.saveScheduledAlarm(context, id, hour, minute, label)
+        }
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, MongezAlarmReceiver::class.java).apply {
+            putExtra(MongezAlarmReceiver.EXTRA_LABEL, label)
+            putExtra(MongezAlarmReceiver.EXTRA_ID, id)
+            putExtra(MongezAlarmReceiver.EXTRA_HOUR, hour)
+            putExtra(MongezAlarmReceiver.EXTRA_MINUTE, minute)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            id,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= System.currentTimeMillis() + 1500L) {
+                add(Calendar.DAY_OF_YEAR, 1)
+            }
+        }
+        try {
+            val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+            if (canExact) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                } else {
+                    am.setExact(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                }
+            } else {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                } else {
+                    am.set(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    fun cancel(context: Context, id: Int) {
+        MongezNativeStore.removeScheduledAlarm(context, id)
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, MongezAlarmReceiver::class.java)
+        val pi = PendingIntent.getBroadcast(
+            context,
+            id,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        am.cancel(pi)
+    }
+
+    fun rescheduleAll(context: Context) {
+        for (a in MongezNativeStore.getSavedAlarms(context)) {
+            scheduleNext(context, a.id, a.hour, a.minute, a.label, persist = false)
+        }
+    }
+}
 
 /**
  * Handles interactive Pause / Resume / Stop actions directly from
@@ -44,18 +119,28 @@ class MongezTimerActionReceiver : BroadcastReceiver() {
 
 /**
  * Fires scheduled daily study alarms via Android AlarmManager
- * even when the Mongez app is closed in the background!
+ * even when the Mongez app is closed in the background, then
+ * automatically queues tomorrow's exact occurrence!
  */
 class MongezAlarmReceiver : BroadcastReceiver() {
     companion object {
         const val CHANNEL_ID = "mongez_scheduled_alarm_channel"
         const val EXTRA_LABEL = "alarm_label"
         const val EXTRA_ID = "alarm_id"
+        const val EXTRA_HOUR = "alarm_hour"
+        const val EXTRA_MINUTE = "alarm_minute"
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
         val label = intent?.getStringExtra(EXTRA_LABEL) ?: "وقت المذاكرة في مُنجِز!"
         val id = intent?.getIntExtra(EXTRA_ID, 5100) ?: 5100
+        val hour = intent?.getIntExtra(EXTRA_HOUR, -1) ?: -1
+        val minute = intent?.getIntExtra(EXTRA_MINUTE, -1) ?: -1
+
+        // Queue tomorrow's exact alarm automatically
+        if (hour in 0..23 && minute in 0..59) {
+            MongezAlarmScheduler.scheduleNext(context, id, hour, minute, label, persist = false)
+        }
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -119,6 +204,24 @@ class MongezAlarmReceiver : BroadcastReceiver() {
                 }
             }
         } catch (_: Exception) {
+        }
+    }
+}
+
+/**
+ * Restores all scheduled Mongez daily study alarms and Home Screen Widgets
+ * automatically after device restart, app update, or exact alarm permission grant.
+ */
+class MongezBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        val action = intent?.action ?: return
+        if (action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_LOCKED_BOOT_COMPLETED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
+        ) {
+            MongezAlarmScheduler.rescheduleAll(context)
+            MongezWidgetUpdater.refreshAll(context)
         }
     }
 }

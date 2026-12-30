@@ -1,11 +1,13 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/theme/app_theme.dart';
 
-/// Flagship GPU-isolated Focus Dial (wrapped in RepaintBoundary):
+/// Flagship Interactive GPU-isolated Focus Dial (wrapped in RepaintBoundary):
+/// - Tactile spring-scale press feedback on tap (Play / Pause directly on the dial!)
 /// - Warm Zen Studio & Obsidian Precision: luminous layered progress ring + ambient bloom
 /// - Hardware Tactile: 48-tick mechanical rotary engineering dial
-class FocusRing extends StatelessWidget {
+class FocusRing extends StatefulWidget {
   const FocusRing({
     super.key,
     required this.progress,
@@ -16,6 +18,8 @@ class FocusRing extends StatelessWidget {
     this.cyclesPerRound = 4,
     this.size = 242,
     this.strokeWidth = 10,
+    this.onTap,
+    this.tapHint,
   });
 
   final double progress;
@@ -26,129 +30,193 @@ class FocusRing extends StatelessWidget {
   final int cyclesPerRound;
   final double size;
   final double strokeWidth;
+  final VoidCallback? onTap;
+  final String? tapHint;
+
+  @override
+  State<FocusRing> createState() => _FocusRingState();
+}
+
+class _FocusRingState extends State<FocusRing> {
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
-    final activeColor = isActive ? fc.accent : fc.secondary;
-    final filledDots = completedCycles % cyclesPerRound;
+    final activeColor = widget.isActive ? fc.accent : fc.secondary;
+    final filledDots = widget.completedCycles % widget.cyclesPerRound;
 
-    return RepaintBoundary(
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // Soft outer studio glow behind the dial
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 450),
-              curve: Curves.easeOutCubic,
-              width: size * (isActive ? 0.94 : 0.80),
-              height: size * (isActive ? 0.94 : 0.80),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    (isActive ? fc.accent : fc.secondary)
-                        .withValues(alpha: isActive ? 0.20 : 0.08),
-                    Colors.transparent,
+    final dial = RepaintBoundary(
+      child: AnimatedScale(
+        scale: _pressed ? 0.965 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+        child: SizedBox(
+          width: widget.size,
+          height: widget.size,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // Soft outer studio glow behind the dial
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 450),
+                curve: Curves.easeOutCubic,
+                width: widget.size * (widget.isActive ? 0.96 : 0.80),
+                height: widget.size * (widget.isActive ? 0.96 : 0.80),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      (widget.isActive ? fc.accent : fc.secondary)
+                          .withValues(alpha: widget.isActive ? 0.24 : 0.08),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+
+              // Inner elevated studio face
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: widget.size - widget.strokeWidth * 2 - 22,
+                height: widget.size - widget.strokeWidth * 2 - 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: fc.surface,
+                  border: Border.all(
+                    color: _pressed
+                        ? activeColor.withValues(alpha: 0.7)
+                        : (widget.isActive ? activeColor.withValues(alpha: 0.35) : fc.border),
+                    width: _pressed ? 1.6 : 1.0,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: _pressed ? 0.08 : 0.18),
+                      blurRadius: _pressed ? 12 : 24,
+                      offset: Offset(0, _pressed ? 3 : 8),
+                    ),
                   ],
                 ),
               ),
-            ),
 
-            // Inner elevated studio face
-            Container(
-              width: size - strokeWidth * 2 - 22,
-              height: size - strokeWidth * 2 - 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: fc.surface,
-                border: Border.all(color: fc.border),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.16),
-                    blurRadius: 22,
-                    offset: const Offset(0, 8),
+              // Progress arc or Hardware ticks
+              CustomPaint(
+                size: Size.square(widget.size),
+                painter: fc.segmentedDial
+                    ? _HardwareTickDialPainter(
+                        progress: widget.progress.clamp(0.0, 1.0),
+                        activeColor: activeColor,
+                        inactiveColor: fc.borderHighlight,
+                      )
+                    : _SmoothRingPainter(
+                        progress: widget.progress.clamp(0.0, 1.0),
+                        trackColor: fc.borderHighlight.withValues(alpha: 0.35),
+                        activeColor: activeColor,
+                        secondaryColor: fc.secondary,
+                        strokeWidth: widget.strokeWidth,
+                      ),
+              ),
+
+              // Center Typography & Cycle Dots
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3.5),
+                    decoration: BoxDecoration(
+                      color: widget.isActive ? fc.accentSoft : fc.secondarySoft,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.isActive) ...[
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: activeColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                        ],
+                        Text(
+                          widget.phaseLabel,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.4,
+                            color: activeColor,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(height: 8),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      widget.timeText,
+                      style: TextStyle(
+                        fontFamily: 'MongezMono',
+                        fontSize: widget.size * 0.21,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        letterSpacing: -0.5,
+                        color: fc.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (int i = 0; i < widget.cyclesPerRound; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 260),
+                          width: i < filledDots ? 14 : 6,
+                          height: 6,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          decoration: BoxDecoration(
+                            color: i < filledDots ? fc.accent : fc.borderHighlight,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (widget.tapHint != null && widget.onTap != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      widget.tapHint!,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        color: fc.textMuted.withValues(alpha: 0.8),
+                      ),
+                    ),
+                  ],
                 ],
               ),
-            ),
-
-            // Progress arc or Hardware ticks
-            CustomPaint(
-              size: Size.square(size),
-              painter: fc.segmentedDial
-                  ? _HardwareTickDialPainter(
-                      progress: progress.clamp(0.0, 1.0),
-                      activeColor: activeColor,
-                      inactiveColor: fc.borderHighlight,
-                    )
-                  : _SmoothRingPainter(
-                      progress: progress.clamp(0.0, 1.0),
-                      trackColor: fc.borderHighlight.withValues(alpha: 0.35),
-                      activeColor: activeColor,
-                      secondaryColor: fc.secondary,
-                      strokeWidth: strokeWidth,
-                    ),
-            ),
-
-            // Center Typography & Cycle Dots
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3.5),
-                  decoration: BoxDecoration(
-                    color: isActive ? fc.accentSoft : fc.secondarySoft,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    phaseLabel,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.4,
-                      color: activeColor,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(
-                    timeText,
-                    style: TextStyle(
-                      fontFamily: 'MongezMono',
-                      fontSize: size * 0.21,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      letterSpacing: -0.5,
-                      color: fc.textPrimary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (int i = 0; i < cyclesPerRound; i++)
-                      Container(
-                        width: i < filledDots ? 14 : 6,
-                        height: 6,
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        decoration: BoxDecoration(
-                          color: i < filledDots ? fc.accent : fc.borderHighlight,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
+      ),
+    );
+
+    if (widget.onTap == null) return dial;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTapUp: (_) {
+          setState(() => _pressed = false);
+          HapticFeedback.lightImpact();
+          widget.onTap?.call();
+        },
+        child: dial,
       ),
     );
   }

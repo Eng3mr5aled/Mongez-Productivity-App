@@ -576,6 +576,8 @@ class AndroidPermissionState {
     this.dndAccess = false,
     this.usageStats = false,
     this.overlay = false,
+    this.exactAlarm = true,
+    this.batteryUnrestricted = true,
     this.batteryLevel = -1,
     this.isCharging = false,
     this.isDndActive = false,
@@ -585,6 +587,8 @@ class AndroidPermissionState {
   final bool dndAccess;
   final bool usageStats;
   final bool overlay;
+  final bool exactAlarm;
+  final bool batteryUnrestricted;
   final int batteryLevel;
   final bool isCharging;
   final bool isDndActive;
@@ -595,6 +599,8 @@ class AndroidPermissionState {
         dndAccess: m['dndAccess'] == true,
         usageStats: m['usageStats'] == true,
         overlay: m['overlay'] == true,
+        exactAlarm: m['exactAlarm'] != false,
+        batteryUnrestricted: m['batteryUnrestricted'] != false,
         batteryLevel: (m['batteryLevel'] as int?) ?? -1,
         isCharging: m['isCharging'] == true,
         isDndActive: m['isDndActive'] == true,

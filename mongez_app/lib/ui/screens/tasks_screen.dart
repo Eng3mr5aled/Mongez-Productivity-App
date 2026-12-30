@@ -4,8 +4,9 @@ import '../../data/models/models.dart';
 import '../../state/app_controller.dart';
 
 class TasksScreen extends StatefulWidget {
-  const TasksScreen({super.key, required this.controller});
+  const TasksScreen({super.key, required this.controller, this.onNavigateTab});
   final AppController controller;
+  final void Function(int tabIndex)? onNavigateTab;
 
   @override
   State<TasksScreen> createState() => _TasksScreenState();
@@ -96,6 +97,22 @@ class _TasksScreenState extends State<TasksScreen> {
                           hintText: 'e.g. 14:00 - 15:30',
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    // 1-Tap Time-Block Presets for Fast Planning
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final preset in _quickTimeSlots())
+                          ActionChip(
+                            label: Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: Text(preset, style: const TextStyle(fontFamily: 'MongezMono', fontSize: 11)),
+                            ),
+                            onPressed: () => setModal(() => slotCtrl.text = preset),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -236,13 +253,18 @@ class _TasksScreenState extends State<TasksScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 7,
-                    backgroundColor: fc.surfaceSub,
-                    color: fc.secondary,
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.0, end: progress),
+                  duration: const Duration(milliseconds: 350),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, val, _) => ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: val,
+                      minHeight: 7,
+                      backgroundColor: fc.surfaceSub,
+                      color: fc.secondary,
+                    ),
                   ),
                 ),
               ],
@@ -475,11 +497,40 @@ class _TasksScreenState extends State<TasksScreen> {
                                                 ),
                                             ],
                                           ),
+                                          if (tk.subtasks.isNotEmpty) ...[
+                                            const SizedBox(height: 6),
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: ClipRRect(
+                                                    borderRadius: BorderRadius.circular(999),
+                                                    child: LinearProgressIndicator(
+                                                      value: tk.subtasks.where((s) => s.isDone).length / tk.subtasks.length,
+                                                      minHeight: 4,
+                                                      backgroundColor: fc.surface,
+                                                      color: fc.secondary,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Directionality(
+                                                  textDirection: TextDirection.ltr,
+                                                  child: Text(
+                                                    '${tk.subtasks.where((s) => s.isDone).length}/${tk.subtasks.length}',
+                                                    style: TextStyle(fontFamily: 'MongezMono', fontSize: 10.5, color: fc.textMuted),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
                                         ],
                                       ),
                                     ),
                                     TextButton(
-                                      onPressed: () => c.setActiveTask(tk.id),
+                                      onPressed: () {
+                                        c.setActiveTask(tk.id);
+                                        widget.onNavigateTab?.call(0);
+                                      },
                                       child: Text(
                                         tk.id == c.activeTaskId ? c.s.activeNow : c.s.focusOnThis,
                                         style: TextStyle(
@@ -665,6 +716,19 @@ class _TasksScreenState extends State<TasksScreen> {
       priority: _selectedPriority,
     );
     _taskCtrl.clear();
+  }
+
+  List<String> _quickTimeSlots() {
+    final now = DateTime.now();
+    final end = now.add(const Duration(hours: 1));
+    String fmt(DateTime d) =>
+        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    return [
+      '${fmt(now)} - ${fmt(end)}',
+      '09:00 - 11:00',
+      '14:00 - 16:00',
+      '20:00 - 22:00',
+    ];
   }
 
   String _todayKey() {

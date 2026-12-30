@@ -10,8 +10,9 @@ import '../widgets/focus_ring.dart';
 /// - Calm, spacious Warm Zen Studio hierarchy on Mobile (with 1-tap sheets for Alarm,
 ///   Rain/Spotify, Parking Lot, and Vault Mode) and 2-column Cockpit on Desktop/Tablet.
 class FocusScreen extends StatefulWidget {
-  const FocusScreen({super.key, required this.controller});
+  const FocusScreen({super.key, required this.controller, this.onNavigateTab});
   final AppController controller;
+  final void Function(int tabIndex)? onNavigateTab;
 
   @override
   State<FocusScreen> createState() => _FocusScreenState();
@@ -79,88 +80,143 @@ class _FocusScreenState extends State<FocusScreen> {
 
   Future<void> _showTaskPicker() async {
     final c = widget.controller;
-    final openTasks = c.tasks.where((t) => !t.isCompleted).toList();
+    final quickCtrl = TextEditingController();
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: context.fc.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(context.fc.radius)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: ctx.fc.borderHighlight,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
+      builder: (ctx) => AnimatedBuilder(
+        animation: c,
+        builder: (ctx, _) {
+          final openTasks = c.tasks.where((t) => !t.isCompleted).toList();
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
             ),
-            Text(c.s.activeTask, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            if (openTasks.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Text(c.s.noActiveTask, style: TextStyle(color: ctx.fc.textMuted)),
-              )
-            else
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: openTasks.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) {
-                    final tk = openTasks[i];
-                    final selected = tk.id == c.activeTaskId;
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(ctx.fc.radiusSm),
-                      onTap: () {
-                        c.setActiveTask(tk.id);
-                        Navigator.pop(ctx);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                        decoration: BoxDecoration(
-                          color: selected ? ctx.fc.accentSoft : ctx.fc.surfaceSub,
-                          borderRadius: BorderRadius.circular(ctx.fc.radiusSm),
-                          border: Border.all(color: selected ? ctx.fc.accent : ctx.fc.border),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                              size: 18,
-                              color: selected ? ctx.fc.accent : ctx.fc.textMuted,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                tk.title,
-                                style: TextStyle(fontWeight: FontWeight.w600, color: ctx.fc.textPrimary),
-                              ),
-                            ),
-                            Text(
-                              '${tk.donePomodoros}/${tk.estPomodoros}',
-                              style: TextStyle(fontFamily: 'MongezMono', fontSize: 12, color: ctx.fc.textMuted),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: ctx.fc.borderHighlight,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
                 ),
-              ),
-          ],
-        ),
+                Text(c.s.activeTask, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                // Inline 1-second Quick Add Task without leaving Focus!
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: quickCtrl,
+                        onSubmitted: (v) async {
+                          if (v.trim().isEmpty) return;
+                          await c.addTask(title: v);
+                          if (c.tasks.isNotEmpty) {
+                            c.setActiveTask(c.tasks.first.id);
+                          }
+                          quickCtrl.clear();
+                          if (ctx.mounted) Navigator.pop(ctx);
+                        },
+                        decoration: InputDecoration(hintText: c.s.quickTaskHint),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      style: IconButton.styleFrom(
+                        backgroundColor: ctx.fc.accent,
+                        foregroundColor: ctx.fc.accentOnColor,
+                      ),
+                      onPressed: () async {
+                        if (quickCtrl.text.trim().isEmpty) return;
+                        await c.addTask(title: quickCtrl.text);
+                        if (c.tasks.isNotEmpty) {
+                          c.setActiveTask(c.tasks.first.id);
+                        }
+                        quickCtrl.clear();
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (openTasks.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(c.s.noActiveTask, style: TextStyle(color: ctx.fc.textMuted)),
+                  )
+                else
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 280),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: openTasks.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (_, i) {
+                        final tk = openTasks[i];
+                        final selected = tk.id == c.activeTaskId;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(ctx.fc.radiusSm),
+                          onTap: () {
+                            c.setActiveTask(tk.id);
+                            Navigator.pop(ctx);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: selected ? ctx.fc.accentSoft : ctx.fc.surfaceSub,
+                              borderRadius: BorderRadius.circular(ctx.fc.radiusSm),
+                              border: Border.all(color: selected ? ctx.fc.accent : ctx.fc.border),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                                  size: 18,
+                                  color: selected ? ctx.fc.accent : ctx.fc.textMuted,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    tk.title,
+                                    style: TextStyle(fontWeight: FontWeight.w600, color: ctx.fc.textPrimary),
+                                  ),
+                                ),
+                                Directionality(
+                                  textDirection: TextDirection.ltr,
+                                  child: Text(
+                                    '${tk.donePomodoros}/${tk.estPomodoros}',
+                                    style: TextStyle(fontFamily: 'MongezMono', fontSize: 12, color: ctx.fc.textMuted),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
+    quickCtrl.dispose();
   }
 
   @override
@@ -204,17 +260,59 @@ class _FocusScreenState extends State<FocusScreen> {
           ),
         );
 
+        final doneTasks = c.tasks.where((t) => t.isCompleted).length;
+        final pulseStrip = SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _HudMetricPill(
+                icon: Icons.bolt_rounded,
+                label: '${c.todayDeepMinutes}m',
+                color: fc.accent,
+                onTap: () => widget.onNavigateTab?.call(4),
+              ),
+              const SizedBox(width: 8),
+              _HudMetricPill(
+                icon: Icons.check_circle_outline_rounded,
+                label: '$doneTasks/${c.tasks.length}',
+                color: fc.secondary,
+                onTap: () => widget.onNavigateTab?.call(1),
+              ),
+              const SizedBox(width: 8),
+              _HudMetricPill(
+                icon: Icons.local_fire_department_rounded,
+                label: '${c.currentStreakDays}d',
+                color: fc.amber,
+                onTap: () => widget.onNavigateTab?.call(4),
+              ),
+              const SizedBox(width: 8),
+              _HudMetricPill(
+                icon: c.remotePhoneDnd ? Icons.do_not_disturb_on_rounded : Icons.shield_outlined,
+                label: c.remotePhoneDnd ? 'DND' : '${c.mutedAppsCount}',
+                color: c.remotePhoneDnd ? fc.danger : fc.textMuted,
+                active: c.remotePhoneDnd,
+                onTap: () => c.togglePhoneDndNow(),
+              ),
+            ],
+          ),
+        );
+
         final heroStage = Column(
           children: [
+            // Live Interactive Daily Efficiency HUD Strip
+            pulseStrip,
+            const SizedBox(height: 14),
             // Sleek Segmented Preset Bar
             presetPills,
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
-            // Isolated 1-second ValueListenableBuilder for ZERO-LAG Focus Dial + Primary Controls
+            // Isolated 1-second ValueListenableBuilder for ZERO-LAG Interactive Focus Dial
             ValueListenableBuilder<TimerTickState>(
               valueListenable: c.timerNotifier,
               builder: (context, tick, _) {
-                final phaseLabel = tick.phase == FocusPhase.focus
+                final isBreak = tick.phase != FocusPhase.focus;
+                final phaseLabel = !isBreak
                     ? (tick.isRunning ? c.s.deepFocusLabel : c.s.readyLabel)
                     : c.s.breakLabel;
 
@@ -229,6 +327,8 @@ class _FocusScreenState extends State<FocusScreen> {
                       cyclesPerRound: c.activeProfile.cyclesBeforeLongBreak,
                       size: isWide ? 256 : 244,
                       strokeWidth: 10,
+                      onTap: () => tick.isRunning ? c.pauseFocus() : c.startOrResumeFocus(),
+                      tapHint: tick.isRunning ? null : c.s.tapDialHint,
                     ),
                     const SizedBox(height: 24),
 
@@ -351,9 +451,9 @@ class _FocusScreenState extends State<FocusScreen> {
                           ),
                           const SizedBox(width: 12),
                           _CircleActionBtn(
-                            tooltip: c.s.endFocus,
-                            icon: Icons.stop_rounded,
-                            color: fc.danger,
+                            tooltip: isBreak ? c.s.skipBreak : c.s.endFocus,
+                            icon: isBreak ? Icons.skip_next_rounded : Icons.stop_rounded,
+                            color: isBreak ? fc.secondary : fc.danger,
                             onTap: () => c.endFocusSession(completed: false),
                           ),
                         ],
@@ -674,7 +774,60 @@ class _CircleActionBtn extends StatelessWidget {
   }
 }
 
-class _StudioActionTile extends StatelessWidget {
+class _HudMetricPill extends StatelessWidget {
+  const _HudMetricPill({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    this.active = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+          color: active ? color.withValues(alpha: 0.16) : fc.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: active ? color : fc.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 5),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'MongezMono',
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: active ? color : fc.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StudioActionTile extends StatefulWidget {
   const _StudioActionTile({
     required this.icon,
     required this.title,
@@ -692,51 +845,71 @@ class _StudioActionTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_StudioActionTile> createState() => _StudioActionTileState();
+}
+
+class _StudioActionTileState extends State<_StudioActionTile> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
     final fc = context.fc;
-    return InkWell(
-      borderRadius: BorderRadius.circular(fc.radiusSm),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-        decoration: BoxDecoration(
-          color: fc.surface,
-          borderRadius: BorderRadius.circular(fc.radiusSm),
-          border: Border.all(color: active ? accent.withValues(alpha: 0.45) : fc.border),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: active ? accent.withValues(alpha: 0.16) : fc.surfaceSub,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(icon, size: 18, color: active ? accent : fc.textMuted),
+    return AnimatedScale(
+      scale: _pressed ? 0.96 : 1.0,
+      duration: const Duration(milliseconds: 100),
+      curve: Curves.easeOutCubic,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(fc.radiusSm),
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: () {
+          setState(() => _pressed = false);
+          widget.onTap();
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+          decoration: BoxDecoration(
+            color: fc.surface,
+            borderRadius: BorderRadius.circular(fc.radiusSm),
+            border: Border.all(
+              color: widget.active ? widget.accent.withValues(alpha: 0.45) : fc.border,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                  ),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: active ? accent : fc.textMuted),
-                  ),
-                ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: widget.active ? widget.accent.withValues(alpha: 0.16) : fc.surfaceSub,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(widget.icon, size: 18, color: widget.active ? widget.accent : fc.textMuted),
               ),
-            ),
-          ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      widget.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: widget.active ? widget.accent : fc.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

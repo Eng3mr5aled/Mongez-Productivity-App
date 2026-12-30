@@ -65,11 +65,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(controller.isAlarmRinging, isFalse);
 
+    // Exercise Live Top-Bar Mini-Timer Pill when timer is running on another tab
+    await tester.runAsync(() => controller.startOrResumeFocus(broadcast: false));
+    await tester.pump(const Duration(milliseconds: 100));
+
     // Navigate Mobile 5-Tab Floating Dock + WhatsApp VIP tab + Devices + Settings
     for (final tabLabel in ['المهام', 'النوتس', 'الموبايل']) {
       await tester.tap(find.text(tabLabel).last);
       await tester.pump(const Duration(milliseconds: 100));
     }
+
+    // Pause timer cleanly before switching screens
+    await tester.runAsync(() => controller.pauseFocus(broadcast: false));
+    await tester.pump(const Duration(milliseconds: 100));
 
     // Open WhatsApp VIP sub-tab inside Shield screen and verify message renders
     await tester.tap(find.textContaining('واتساب VIP'));

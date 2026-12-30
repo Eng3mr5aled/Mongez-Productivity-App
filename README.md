@@ -29,8 +29,9 @@
 - **Direct Inline Reply**: Reply directly from Mongez using Android's `RemoteInput` notification actions — and sync VIP threads to your **Windows 11 Laptop / Samsung Tab** over private LAN!
 
 ### ⏱️ Engineering Pomodoro, Live Samsung Status-Bar Timer & Alarms
-- **Live Upper Notification Chronometer**: Real ticking countdown (`setUsesChronometer` + `setChronometerCountDown`) + progress bar + interactive **Pause / Resume / Stop** buttons directly in Samsung One UI's status bar and notification shade.
-- **Pomodoro & Daily Study Alarms**: Offline synthesized alarm tones (`Zen Bell`, `Classic Alarm`, `Digital Pulse`, plus `Phone System Alarm` that breaks silent mode) AND persistent Android `AlarmManager` daily study alarms that fire even when the app is closed.
+- **Interactive Tactile Focus Dial & Live Mini-Timer Pill**: Tap the Focus dial directly to Play/Pause with haptic spring feedback, monitor live daily metrics from the top efficiency HUD strip, and control a running session from ANY tab via the live top-bar timer pill.
+- **Android 15 (`specialUse`) Live Chronometer**: Real ticking countdown (`setUsesChronometer` + `setChronometerCountDown`) + progress bar + interactive **Pause / Resume / Stop** buttons directly in Samsung One UI's status bar with zero 6-hour `dataSync` timeout.
+- **Boot-Persistent Exact Study Alarms**: Offline synthesized alarm tones (`Zen Bell`, `Classic Alarm`, `Digital Pulse`, plus `Phone System Alarm` that breaks silent mode) AND Android `AlarmManager` exact daily alarms restored automatically after reboot via `MongezBootReceiver`, plus 1-tap Exact Alarm & Samsung Unrestricted Battery checks.
 - **Auto-Cycle + Rain Soundscapes + Spotify**: Automatic Focus ↔ Break transitions, 100% offline procedural **Rain / Brown Noise / Deep Drone** audio, and **Spotify Study Playlists** with auto-launch & OS media play/pause.
 
 ### 📱 Android Home Screen Widgets
@@ -48,7 +49,7 @@
 
 ### 🗄️ Real Persistence & Zero-Cloud Private LAN Sync
 - **Real ACID SQLite Database (WAL mode)** (`mongez_data.db`) storing all tasks, subtasks, habits, focus sessions, analytics heatmaps, study notes, canvas strokes, alarms, and VIP WhatsApp threads — plus **1-click Full JSON Export & Restore**.
-- **Private Local Wi-Fi Mesh**: UDP peer auto-discovery + QR Code / 6-digit PIN pairing + HMAC-SHA256 authenticated WebSockets. Zero servers, zero accounts, zero subscriptions — easy to share with friends!
+- **Private End-to-End Encrypted Wi-Fi Mesh**: UDP peer auto-discovery + QR Code / 6-digit PIN encrypted key exchange + **NIST SP 800-38D AES-256-GCM encrypted** WebSockets with replay-protected HMAC handshakes. Safe on university & shared Wi-Fi — zero cloud servers, zero accounts, zero subscriptions!
 
 ---
 

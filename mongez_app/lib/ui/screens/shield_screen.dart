@@ -123,7 +123,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
             (!c.androidStatus.notificationListener ||
                 !c.androidStatus.dndAccess ||
                 !c.androidStatus.usageStats ||
-                !c.androidStatus.overlay);
+                !c.androidStatus.overlay ||
+                !c.androidStatus.exactAlarm ||
+                !c.androidStatus.batteryUnrestricted);
 
         return CustomScrollView(
           physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
@@ -288,6 +290,22 @@ class _ShieldScreenState extends State<ShieldScreen> {
                                 grantLabel: c.s.permGrantBtn,
                                 grantedLabel: c.s.permGranted,
                                 onGrant: () => c.androidBridge.openPermissionSettings('overlay'),
+                              ),
+                              const SizedBox(height: 6),
+                              _PermRow(
+                                label: c.s.permExactAlarm,
+                                granted: c.androidStatus.exactAlarm,
+                                grantLabel: c.s.permGrantBtn,
+                                grantedLabel: c.s.permGranted,
+                                onGrant: () => c.androidBridge.openPermissionSettings('exact_alarm'),
+                              ),
+                              const SizedBox(height: 6),
+                              _PermRow(
+                                label: c.s.permBattery,
+                                granted: c.androidStatus.batteryUnrestricted,
+                                grantLabel: c.s.permGrantBtn,
+                                grantedLabel: c.s.permGranted,
+                                onGrant: () => c.androidBridge.openPermissionSettings('battery'),
                               ),
                             ],
                           ),

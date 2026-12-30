@@ -149,6 +149,11 @@ class AppStrings {
   String get permDnd => isArabic ? 'التحكم في عدم الإزعاج (DND Policy)' : 'Do Not Disturb Policy Access';
   String get permUsage => isArabic ? 'حماية فتح التطبيقات (Usage Access)' : 'Usage Stats (App Lock Detection)';
   String get permOverlay => isArabic ? 'الظهور فوق التطبيقات (قفل السوشيال ميديا)' : 'Appear on Top (Redirect Social Apps to Vault)';
+  String get permExactAlarm => isArabic ? 'المنبّهات الدقيقة (Alarms & Reminders)' : 'Exact Alarms & Reminders (Android 14+)';
+  String get permBattery => isArabic ? 'استثناء البطارية (عدم الإيقاف في سامسونج)' : 'Unrestricted Battery (Samsung Never Sleep)';
+  String get lanEncryptedBadge => isArabic ? 'تشفير AES-256-GCM مفعّل' : 'AES-256-GCM Encrypted';
+  String get tapDialHint => isArabic ? 'دوس على الدايرة للتشغيل / الإيقاف' : 'Tap dial to Start / Pause';
+  String get quickTaskHint => isArabic ? 'إضافة تاسك سريعة...' : 'Quick add task...';
   String get permGranted => isArabic ? 'مفعّلة ✓' : 'Granted ✓';
   String get waVipTab => isArabic ? 'واتساب VIP' : 'WhatsApp VIP';
   String get waVipTitle => isArabic ? 'محادثات واتساب المهمة (بدون فتح واتساب)' : 'VIP WhatsApp Chats (Read Inside Mongez)';
