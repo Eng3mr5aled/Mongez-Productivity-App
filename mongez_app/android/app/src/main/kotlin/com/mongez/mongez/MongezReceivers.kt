@@ -100,6 +100,8 @@ class MongezTimerActionReceiver : BroadcastReceiver() {
         const val ACTION_STOP = "com.mongez.mongez.ACTION_STOP"
         const val ACTION_WIDGET_TOGGLE_TIMER = "com.mongez.mongez.ACTION_WIDGET_TOGGLE"
         const val ACTION_WIDGET_COMPLETE_TOP_TASK = "com.mongez.mongez.ACTION_WIDGET_COMPLETE_TOP_TASK"
+        const val ACTION_WIDGET_TOGGLE_RAIN = "com.mongez.mongez.ACTION_WIDGET_TOGGLE_RAIN"
+        const val ACTION_WIDGET_TOGGLE_DND = "com.mongez.mongez.ACTION_WIDGET_TOGGLE_DND"
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -110,6 +112,8 @@ class MongezTimerActionReceiver : BroadcastReceiver() {
             ACTION_STOP -> "stop"
             ACTION_WIDGET_TOGGLE_TIMER -> "toggle_timer"
             ACTION_WIDGET_COMPLETE_TOP_TASK -> "complete_top_task"
+            ACTION_WIDGET_TOGGLE_RAIN -> "toggle_rain"
+            ACTION_WIDGET_TOGGLE_DND -> "toggle_dnd"
             else -> return
         }
         if (MongezNativeStore.eventSink != null) {

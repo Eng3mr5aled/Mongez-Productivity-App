@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/design_tokens.dart';
 import '../../state/app_controller.dart';
+import '../widgets/mongez_primitives.dart';
 
 class AnalyticsScreen extends StatelessWidget {
   const AnalyticsScreen({super.key, required this.controller});
@@ -16,6 +18,8 @@ class AnalyticsScreen extends StatelessWidget {
         final heat = c.heatmap84Days;
         final byTag = c.minutesByTag;
         final maxTagMins = byTag.values.isEmpty ? 1 : byTag.values.reduce((a, b) => a > b ? a : b);
+        final peakRec = c.peakFocusSuggestion;
+        final weeklyCourses = c.weeklyCourseReport;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(18),
@@ -48,6 +52,109 @@ class AnalyticsScreen extends StatelessWidget {
                 ],
               );
             },
+          ),
+
+          const SizedBox(height: 16),
+
+          // v5.0 On-Device Smart Peak Focus Window Recommender (100% Local)
+          MongezGlassCard(
+            padding: const EdgeInsets.all(18),
+            borderColor: fc.accent.withValues(alpha: 0.45),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: fc.accentSoft,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(Icons.auto_awesome_rounded, color: fc.accent, size: 22),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        c.isArabic ? 'أفضل وقت تركيز لك (تحليل محلي ذكي)' : 'On-Device Peak Focus Window',
+                        style: MongezTypography.title(fc.textPrimary),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        peakRec.sampleCount == 0
+                            ? (c.isArabic
+                                ? 'ابدأ جلسات البومودورو ومُنجِز هيتعلّم تلقائياً أنسب ساعتين في يومك.'
+                                : 'Complete a few focus sessions and Mongez will learn your highest-output 2-hour window locally.')
+                            : (c.isArabic
+                                ? 'أعلى نسبة إنجاز عندك بين ${peakRec.windowLabel} (${(peakRec.expectedCompletionRate * 100).round()}% إتمام مقابل ${(peakRec.baselineRate * 100).round()}% متوسطك العام).'
+                                : 'Highest completion rate at ${peakRec.windowLabel} (${(peakRec.expectedCompletionRate * 100).round()}% vs ${(peakRec.baselineRate * 100).round()}% baseline across ${peakRec.sampleCount} sessions).'),
+                        style: MongezTypography.body(fc.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // v4.4 Weekly Planned vs. Actual Hours per Course Report
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.compare_arrows_rounded, size: 19, color: fc.secondary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          c.isArabic ? 'تقرير الأسبوع: المخطط مقابل الفعلي لكل مادة' : 'Weekly Report: Planned vs. Actual Hours',
+                          style: MongezTypography.title(fc.textPrimary),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (weeklyCourses.isEmpty)
+                    Text(c.s.noSessionsYet, style: MongezTypography.body(fc.textMuted))
+                  else
+                    for (final row in weeklyCourses)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(row.courseTag, style: MongezTypography.body(fc.textPrimary, weight: FontWeight.w700)),
+                                ),
+                                Directionality(
+                                  textDirection: TextDirection.ltr,
+                                  child: Text(
+                                    '${row.actualHours.toStringAsFixed(1)}h / ${row.plannedHours.toStringAsFixed(1)}h',
+                                    style: MongezTypography.mono(fc.secondary, size: 12),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            MongezAnimatedBar(
+                              fraction: row.completionRatio.clamp(0.0, 1.0),
+                              color: row.completionRatio >= 0.85 ? fc.secondary : fc.accent,
+                              height: 7,
+                            ),
+                          ],
+                        ),
+                      ),
+                ],
+              ),
+            ),
           ),
 
           const SizedBox(height: 16),
@@ -158,19 +265,11 @@ class AnalyticsScreen extends StatelessWidget {
                                         ),
                                       ),
                                       const SizedBox(height: 5),
-                                      AnimatedContainer(
-                                        duration: const Duration(milliseconds: 400),
-                                        curve: Curves.easeOutCubic,
-                                        height: 12 + ((periods[item.$1] ?? 0) / maxP) * 62,
-                                        width: double.infinity,
-                                        decoration: BoxDecoration(
-                                          gradient: LinearGradient(
-                                            begin: Alignment.topCenter,
-                                            end: Alignment.bottomCenter,
-                                            colors: [item.$3, item.$3.withValues(alpha: 0.35)],
-                                          ),
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
+                                      MongezAnimatedBar(
+                                        fraction: (periods[item.$1] ?? 0) / maxP,
+                                        color: item.$3,
+                                        vertical: true,
+                                        maxHeight: 62,
                                       ),
                                       const SizedBox(height: 6),
                                       Text(

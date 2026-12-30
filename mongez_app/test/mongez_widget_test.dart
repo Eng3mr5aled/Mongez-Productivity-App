@@ -26,7 +26,7 @@ void main() {
     await controller.db.close();
   });
 
-  testWidgets('Mongez v4.0 renders smoothly on Android Phone (RTL & LTR) with Aura Bento, Flip Clock, Liquid Ring, WhatsApp VIP & Live Drop settings', (tester) async {
+  testWidgets('Mongez v5.0 renders cleanly on Android Phone (RTL/LTR, Dark/Light, Reduce Motion, Exam Planner, Insights & Logs)', (tester) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -41,17 +41,23 @@ void main() {
         receivedAt: DateTime.now(),
       ));
       controller.waMessages = await controller.db.getWaMessages();
+      await controller.addExamPlan(
+        title: 'OS Midterm',
+        courseTag: '#OS',
+        examDate: DateTime.now().add(const Duration(days: 6)),
+        totalChapters: 6,
+        broadcast: false,
+      );
     });
 
     await tester.pumpWidget(MongezApp(controller: controller));
     await tester.pump(const Duration(milliseconds: 140));
 
-    // New v4.0 Aura Liquid Glass default & Arabic RTL
     expect(find.text('مُنجِز'), findsWidgets);
     expect(controller.visualStyle, AppVisualStyle.obsidian);
     expect(controller.isArabic, isTrue);
 
-    // Cycle all 3 Clock Faces (Aura Bento -> Liquid Ring -> Flip Clock) cleanly
+    // Cycle all 3 Clock Faces (Aura Bento -> Liquid Ring w/ smooth AnimationController -> Flip Clock)
     await tester.runAsync(() => controller.setClockFaceStyle(ClockFaceStyle.liquidRing));
     await tester.pump(const Duration(milliseconds: 120));
     await tester.runAsync(() => controller.setClockFaceStyle(ClockFaceStyle.flipClock));
@@ -71,57 +77,66 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(controller.isAlarmRinging, isFalse);
 
-    // Start Focus & verify Live Top-Bar Mini-Timer Pill across tabs + Elevated Central Orb Dock
+    // Start Focus & navigate across all tabs with smooth 200ms directional fade+slide
     await tester.runAsync(() => controller.startOrResumeFocus(broadcast: false));
     await tester.pump(const Duration(milliseconds: 100));
 
-    for (final tabLabel in ['المهام', 'النوتس', 'الموبايل', 'الإنجاز']) {
+    // Tasks screen: verify Exam Countdown & Syllabus Planner + .ics import
+    await tester.tap(find.text('المهام').last);
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(find.text('OS Midterm'), findsOneWidget);
+
+    // Notes, Shield, Stats
+    for (final tabLabel in ['النوتس', 'الموبايل', 'الإنجاز']) {
       await tester.tap(find.text(tabLabel).last);
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 220));
     }
 
     // Open WhatsApp VIP tab inside Shield screen & verify Contacts Picker + message thread
     await tester.tap(find.text('الموبايل').last);
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 260));
     await tester.tap(find.textContaining('واتساب VIP'));
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(controller.waMessages.length, 1);
     expect(find.text('اختيار من جهات الاتصال'), findsOneWidget);
-    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -260));
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.dragUntilVisible(
+      find.text('خلصت مذاكرة؟'),
+      find.byType(CustomScrollView).first,
+      const Offset(0, -180),
+    );
     expect(find.text('خلصت مذاكرة؟'), findsOneWidget);
 
     await tester.runAsync(() => controller.pauseFocus(broadcast: false));
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Open Devices & Settings
+    // Open Devices (v4.1 PIN countdown) & Settings (v5.0 Reduce Motion + Export Logs)
     await tester.tap(find.byIcon(Icons.devices_rounded).first);
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 150));
     await tester.tap(find.byIcon(Icons.palette_outlined).first);
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 150));
 
-    // Exercise Appearance Studio + Live Drop Style + Wabi Light Mode
     await tester.runAsync(() async {
+      await controller.setReduceMotion(true);
       await controller.setLiveDropStyle(LiveDropStyle.auraPill);
       await controller.setVisualStyle(AppVisualStyle.warmZen);
       await controller.setAccentPreset(AccentColorPreset.emerald);
-      await controller.setCornerStyle(CornerStyle.soft);
       await controller.setVisualStyle(AppVisualStyle.obsidian);
-      await controller.toggleTheme(); // Wabi Blush-Alabaster Light Mode
+      await controller.toggleTheme(); // Light Mode
       await controller.toggleLanguage(); // English LTR
     });
-    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pump(const Duration(milliseconds: 140));
     expect(find.text('Mongez'), findsWidgets);
 
-    // Verify Rising Iridescent Dome Vault screen
+    // Verify Rising Iridescent Dome Vault screen with Reduce Motion enabled & disabled
     controller.lockedBlockedAppName = 'Instagram';
     controller.setPhoneVaultOpen(true);
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 120));
     expect(find.textContaining('Instagram'), findsOneWidget);
     controller.setPhoneVaultOpen(false);
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 120));
   });
 
-  testWidgets('Mongez v4.0 adapts cleanly to Samsung Galaxy Tab (900x640) & Windows 11 Laptop (1400x900) with ZERO overflow', (tester) async {
+  testWidgets('Mongez v5.0 adapts cleanly to Samsung Galaxy Tab (900x640) & Windows 11 Desktop Studio (1400x900) with persistent bottom studio bar', (tester) async {
     // 1. Samsung Galaxy Tab Rail layout (900x640)
     tester.view.physicalSize = const Size(900, 640);
     tester.view.devicePixelRatio = 1.0;
@@ -133,17 +148,20 @@ void main() {
     });
 
     await tester.pumpWidget(MongezApp(controller: controller));
-    await tester.pump(const Duration(milliseconds: 140));
+    await tester.pump(const Duration(milliseconds: 150));
 
     for (final shortLabel in ['Tasks', 'Notes', 'Shield', 'Stats', 'Devices', 'Settings']) {
       await tester.tap(find.text(shortLabel).first);
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 150));
     }
 
-    // 2. Windows 11 Laptop Cockpit layout (1400x900) in Arabic RTL
+    // 2. Windows 11 Desktop Studio layout (1400x900) in Dark & Light modes
     tester.view.physicalSize = const Size(1400, 900);
     await tester.runAsync(() => controller.setLanguage('ar'));
-    await tester.pump(const Duration(milliseconds: 140));
+    await tester.pump(const Duration(milliseconds: 150));
+
+    // Verify dedicated Windows 11 Bottom Studio Media & Focus Control Bar renders cleanly!
+    expect(find.byKey(const Key('windows_studio_bar')), findsOneWidget);
 
     for (final label in [
       'مهام اليوم',
@@ -154,7 +172,12 @@ void main() {
       'الإعدادات والتحكم',
     ]) {
       await tester.tap(find.text(label).first);
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 150));
     }
+
+    // Switch Windows 11 Desktop Studio to Light Mode and verify zero overflow
+    await tester.runAsync(() => controller.setThemeMode(ThemeMode.light));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byKey(const Key('windows_studio_bar')), findsOneWidget);
   });
 }

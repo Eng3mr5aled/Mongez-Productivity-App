@@ -133,9 +133,16 @@ class MainActivity : FlutterActivity() {
                         val mutedCount = call.argument<Int>("mutedCount") ?: 0
                         val latestVip = call.argument<String>("latestVip") ?: "💬 واتساب VIP · جاهز لرسائلك المهمة"
                         val weekMask = call.argument<Int>("weekMask") ?: 0
+                        val nextExamTitle = call.argument<String>("nextExamTitle") ?: ""
+                        val nextExamDays = call.argument<Int>("nextExamDays") ?: -1
+                        val nextExamDone = call.argument<Int>("nextExamDone") ?: 0
+                        val nextExamTotal = call.argument<Int>("nextExamTotal") ?: 0
+                        val rainActive = call.argument<Boolean>("rainActive") ?: false
+                        val dndActive = call.argument<Boolean>("dndActive") ?: false
                         MongezNativeStore.saveWidgetSnapshot(
                             this, timerText, phaseLabel, activeTask, tasks, doneCount, totalCount,
-                            isRunning, progressPct, streakDays, deepMinutes, mutedCount, latestVip, weekMask
+                            isRunning, progressPct, streakDays, deepMinutes, mutedCount, latestVip, weekMask,
+                            nextExamTitle, nextExamDays, nextExamDone, nextExamTotal, rainActive, dndActive
                         )
                         result.success(true)
                     }

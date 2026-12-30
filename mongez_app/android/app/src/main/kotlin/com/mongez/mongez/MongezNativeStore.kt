@@ -39,6 +39,12 @@ object MongezNativeStore {
     private const val KEY_W_MUTED_COUNT = "w_muted_count"
     private const val KEY_W_LATEST_VIP = "w_latest_vip"
     private const val KEY_W_WEEK_MASK = "w_week_mask"
+    private const val KEY_W_EXAM_TITLE = "w_exam_title"
+    private const val KEY_W_EXAM_DAYS = "w_exam_days"
+    private const val KEY_W_EXAM_DONE = "w_exam_done"
+    private const val KEY_W_EXAM_TOTAL = "w_exam_total"
+    private const val KEY_W_RAIN_ACTIVE = "w_rain_active"
+    private const val KEY_W_DND_ACTIVE = "w_dnd_active"
     private const val KEY_SAVED_ALARMS = "saved_daily_alarms_json"
     private const val KEY_RECENT_WA_CHATS = "recent_wa_chats_json"
 
@@ -101,7 +107,13 @@ object MongezNativeStore {
         deepMinutes: Int = 0,
         mutedCount: Int = 0,
         latestVip: String = "💬 واتساب VIP · جاهز لرسائلك المهمة",
-        weekMask: Int = 0
+        weekMask: Int = 0,
+        nextExamTitle: String = "",
+        nextExamDays: Int = -1,
+        nextExamDone: Int = 0,
+        nextExamTotal: Int = 0,
+        rainActive: Boolean = false,
+        dndActive: Boolean = false
     ) {
         val arr = JSONArray()
         for (t in tasks.take(4)) arr.put(t)
@@ -119,9 +131,33 @@ object MongezNativeStore {
             .putInt(KEY_W_MUTED_COUNT, mutedCount)
             .putString(KEY_W_LATEST_VIP, latestVip)
             .putInt(KEY_W_WEEK_MASK, weekMask)
+            .putString(KEY_W_EXAM_TITLE, nextExamTitle)
+            .putInt(KEY_W_EXAM_DAYS, nextExamDays)
+            .putInt(KEY_W_EXAM_DONE, nextExamDone)
+            .putInt(KEY_W_EXAM_TOTAL, nextExamTotal)
+            .putBoolean(KEY_W_RAIN_ACTIVE, rainActive)
+            .putBoolean(KEY_W_DND_ACTIVE, dndActive)
             .apply()
         MongezWidgetUpdater.refreshAll(context)
     }
+
+    fun getWidgetExamTitle(context: Context): String =
+        prefs(context).getString(KEY_W_EXAM_TITLE, "") ?: ""
+
+    fun getWidgetExamDays(context: Context): Int =
+        prefs(context).getInt(KEY_W_EXAM_DAYS, -1)
+
+    fun getWidgetExamDone(context: Context): Int =
+        prefs(context).getInt(KEY_W_EXAM_DONE, 0)
+
+    fun getWidgetExamTotal(context: Context): Int =
+        prefs(context).getInt(KEY_W_EXAM_TOTAL, 0)
+
+    fun getWidgetRainActive(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_W_RAIN_ACTIVE, false)
+
+    fun getWidgetDndActive(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_W_DND_ACTIVE, false)
 
     fun getWidgetIsRunning(context: Context): Boolean =
         prefs(context).getBoolean(KEY_W_IS_RUNNING, false)

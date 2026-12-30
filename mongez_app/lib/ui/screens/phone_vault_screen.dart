@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/design_tokens.dart';
 import '../../state/app_controller.dart';
 import '../widgets/aura_focus_views.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/mongez_backdrop.dart';
 
-/// Full-screen Android Phone Vault screen to keep you away from your phone
-/// during Deep Focus — with a 3-second hold Emergency Override for full user control.
+/// Full-screen Android Phone Vault screen (v5.0):
+/// - Real 450ms spring [AnimationController] for the Rising Iridescent Convex Dome entrance!
+/// - 3-second hold Emergency Override for full user control
+/// - Respects Reduce Motion & provides full Semantics labels
 class PhoneVaultScreen extends StatefulWidget {
   const PhoneVaultScreen({super.key, required this.controller});
   final AppController controller;
@@ -16,9 +19,21 @@ class PhoneVaultScreen extends StatefulWidget {
   State<PhoneVaultScreen> createState() => _PhoneVaultScreenState();
 }
 
-class _PhoneVaultScreenState extends State<PhoneVaultScreen> {
+class _PhoneVaultScreenState extends State<PhoneVaultScreen>
+    with SingleTickerProviderStateMixin {
   double _holdProgress = 0.0;
   Timer? _holdTimer;
+  late final AnimationController _domeCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _domeCtrl = AnimationController(
+      vsync: this,
+      duration: MongezMotion.emphasis,
+    );
+    _domeCtrl.forward();
+  }
 
   void _startHold() {
     _holdTimer?.cancel();
@@ -40,6 +55,7 @@ class _PhoneVaultScreenState extends State<PhoneVaultScreen> {
   @override
   void dispose() {
     _holdTimer?.cancel();
+    _domeCtrl.dispose();
     super.dispose();
   }
 
@@ -47,13 +63,26 @@ class _PhoneVaultScreenState extends State<PhoneVaultScreen> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     final fc = context.fc;
+    final animate = MongezMotion.enabled(context);
+    final springAnim = CurvedAnimation(parent: _domeCtrl, curve: MongezMotion.spring);
+
+    final domeWidget = Semantics(
+      button: true,
+      label: c.s.emergencyExit,
+      child: RisingIridescentDome(
+        label: c.s.emergencyExit,
+        holdProgress: _holdProgress,
+        onHoldStart: _startHold,
+        onHoldEnd: _cancelHold,
+      ),
+    );
 
     return Scaffold(
       body: MongezBackdrop(
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(28),
+              padding: const EdgeInsets.all(MongezSpacing.xxl),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 380),
                 child: Column(
@@ -73,13 +102,13 @@ class _PhoneVaultScreenState extends State<PhoneVaultScreen> {
                           const SizedBox(width: 6),
                           Text(
                             c.s.vaultHeading,
-                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fc.accent),
+                            style: MongezTypography.label(fc.accent, weight: FontWeight.w700),
                           ),
                         ],
                       ),
                     ),
                     if (c.lockedBlockedAppName != null && c.lockedBlockedAppName!.isNotEmpty) ...[
-                      const SizedBox(height: 14),
+                      const SizedBox(height: MongezSpacing.md),
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -99,18 +128,14 @@ class _PhoneVaultScreenState extends State<PhoneVaultScreen> {
                                     ? 'تطبيق ${c.lockedBlockedAppName} مقفول أثناء التركيز العميق!'
                                     : '${c.lockedBlockedAppName} is locked during Deep Focus!',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  color: fc.danger,
-                                ),
+                                style: MongezTypography.body(fc.danger, weight: FontWeight.w700),
                               ),
                             ),
                           ],
                         ),
                       ),
                     ],
-                    const SizedBox(height: 24),
+                    const SizedBox(height: MongezSpacing.xxl),
                     ValueListenableBuilder<TimerTickState>(
                       valueListenable: c.timerNotifier,
                       builder: (context, tick, _) => FocusRing(
@@ -123,19 +148,19 @@ class _PhoneVaultScreenState extends State<PhoneVaultScreen> {
                         strokeWidth: 9,
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: MongezSpacing.xxl),
                     Text(
                       c.s.nudgeTitle,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                      style: MongezTypography.headline(fc.textPrimary),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: MongezSpacing.sm),
                     Text(
                       c.s.vaultBody,
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13.5, color: fc.textMuted, height: 1.5),
+                      style: MongezTypography.body(fc.textMuted),
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: MongezSpacing.xl),
                     Row(
                       children: [
                         Expanded(
@@ -148,14 +173,14 @@ class _PhoneVaultScreenState extends State<PhoneVaultScreen> {
                             ),
                             child: Column(
                               children: [
-                                Text(c.s.muted, style: TextStyle(fontSize: 11.5, color: fc.textMuted)),
+                                Text(c.s.muted, style: MongezTypography.label(fc.textMuted)),
                                 const SizedBox(height: 4),
-                                Text('${c.mutedAppsCount}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: fc.danger)),
+                                Text('${c.mutedAppsCount}', style: MongezTypography.headline(fc.danger)),
                               ],
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: MongezSpacing.md),
                         Expanded(
                           child: Container(
                             padding: const EdgeInsets.all(14),
@@ -166,9 +191,9 @@ class _PhoneVaultScreenState extends State<PhoneVaultScreen> {
                             ),
                             child: Column(
                               children: [
-                                Text(c.s.quarantineTitle, style: TextStyle(fontSize: 11.5, color: fc.textMuted)),
+                                Text(c.s.quarantineTitle, style: MongezTypography.label(fc.textMuted)),
                                 const SizedBox(height: 4),
-                                Text('${c.unreadQuarantineCount}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: fc.accent)),
+                                Text('${c.unreadQuarantineCount}', style: MongezTypography.headline(fc.accent)),
                               ],
                             ),
                           ),
@@ -176,13 +201,19 @@ class _PhoneVaultScreenState extends State<PhoneVaultScreen> {
                       ],
                     ),
                     const SizedBox(height: 28),
-                    // Pin 2 (Wabi) Rising Iridescent Convex Dome Hold-to-Exit
-                    RisingIridescentDome(
-                      label: c.s.emergencyExit,
-                      holdProgress: _holdProgress,
-                      onHoldStart: _startHold,
-                      onHoldEnd: _cancelHold,
-                    ),
+                    // 450ms Spring Entrance Rising Iridescent Convex Dome (Pin 2)
+                    animate
+                        ? SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.35),
+                              end: Offset.zero,
+                            ).animate(springAnim),
+                            child: FadeTransition(
+                              opacity: CurvedAnimation(parent: _domeCtrl, curve: Curves.easeOut),
+                              child: domeWidget,
+                            ),
+                          )
+                        : domeWidget,
                   ],
                 ),
               ),

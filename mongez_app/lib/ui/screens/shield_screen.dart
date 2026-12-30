@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/design_tokens.dart';
 import '../../data/models/models.dart';
 import '../../state/app_controller.dart';
 
@@ -852,73 +853,92 @@ class _ShieldScreenState extends State<ShieldScreen> {
                 ),
               )
 
-            // ========== TAB 2: QUARANTINE BOX ==========
+            // ========== TAB 2: QUARANTINE BOX (Sorted by On-Device Urgency v5.0) ==========
             else if (c.quarantined.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.all(32),
                   child: Center(
-                    child: Text(c.s.quarantineEmpty, style: TextStyle(color: fc.textMuted)),
+                    child: Text(c.s.quarantineEmpty, style: MongezTypography.body(fc.textMuted)),
                   ),
                 ),
               )
             else
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
-                sliver: SliverList.builder(
-                  itemCount: c.quarantined.length,
-                  itemBuilder: (ctx, i) {
-                    final qItem = c.quarantined[i];
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Container(
-                        padding: const EdgeInsets.all(13),
-                        decoration: BoxDecoration(
-                          color: fc.surface,
-                          borderRadius: BorderRadius.circular(fc.radiusSm),
-                          border: Border.all(
-                            color: qItem.isRead ? fc.border : fc.accent.withValues(alpha: 0.55),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+              Builder(
+                builder: (context) {
+                  final sortedQ = c.sortedQuarantinedByUrgency;
+                  return SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
+                    sliver: SliverList.builder(
+                      itemCount: sortedQ.length,
+                      itemBuilder: (ctx, i) {
+                        final qItem = sortedQ[i];
+                        final urgency = c.urgencyScoreFor(qItem);
+                        final isUrgent = urgency >= 55;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Container(
+                            padding: const EdgeInsets.all(13),
+                            decoration: BoxDecoration(
+                              color: fc.surface,
+                              borderRadius: BorderRadius.circular(fc.radiusSm),
+                              border: Border.all(
+                                color: isUrgent
+                                    ? fc.danger.withValues(alpha: 0.6)
+                                    : (qItem.isRead ? fc.border : fc.accent.withValues(alpha: 0.55)),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    '${qItem.appLabel}${qItem.sender.isNotEmpty ? " · ${qItem.sender}" : ""}',
-                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                                  ),
-                                ),
-                                Directionality(
-                                  textDirection: TextDirection.ltr,
-                                  child: Text(
-                                    '${qItem.receivedAt.hour.toString().padLeft(2, '0')}:${qItem.receivedAt.minute.toString().padLeft(2, '0')}',
-                                    style: TextStyle(
-                                      fontFamily: 'MongezMono',
-                                      fontSize: 11,
-                                      color: fc.textMuted,
+                                Row(
+                                  children: [
+                                    if (isUrgent) ...[
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                        margin: const EdgeInsetsDirectional.only(end: 7),
+                                        decoration: BoxDecoration(
+                                          color: fc.dangerSoft,
+                                          borderRadius: BorderRadius.circular(999),
+                                        ),
+                                        child: Text(
+                                          c.isArabic ? 'عاجل' : 'Urgent',
+                                          style: MongezTypography.label(fc.danger, weight: FontWeight.w800),
+                                        ),
+                                      ),
+                                    ],
+                                    Expanded(
+                                      child: Text(
+                                        '${qItem.appLabel}${qItem.sender.isNotEmpty ? " · ${qItem.sender}" : ""}',
+                                        style: MongezTypography.body(fc.textPrimary, weight: FontWeight.w700),
+                                      ),
                                     ),
-                                  ),
+                                    Directionality(
+                                      textDirection: TextDirection.ltr,
+                                      child: Text(
+                                        '${qItem.receivedAt.hour.toString().padLeft(2, '0')}:${qItem.receivedAt.minute.toString().padLeft(2, '0')}',
+                                        style: MongezTypography.mono(fc.textMuted, size: 11),
+                                      ),
+                                    ),
+                                  ],
                                 ),
+                                if (qItem.bodyPreview.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    qItem.bodyPreview,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: MongezTypography.body(fc.textMuted),
+                                  ),
+                                ],
                               ],
                             ),
-                            if (qItem.bodyPreview.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                qItem.bodyPreview,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 12, color: fc.textMuted),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
               ),
           ],
         );
@@ -965,11 +985,19 @@ class _AppRuleTile extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 38,
-              height: 38,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: badgeColor.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(11),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    badgeColor.withValues(alpha: 0.30),
+                    fc.accent.withValues(alpha: 0.14),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: badgeColor.withValues(alpha: 0.42)),
               ),
               alignment: Alignment.center,
               child: Text(

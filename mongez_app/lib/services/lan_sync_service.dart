@@ -2,19 +2,31 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import '../core/utils/aes_gcm.dart';
+import '../core/utils/mongez_logger.dart';
 import '../data/models/models.dart';
 import 'sync_transport.dart';
 
-/// Pure-Dart Private LAN Multi-Device Sync Engine.
+/// Hardened Pure-Dart Private LAN Multi-Device Sync Engine (v4.1+):
 /// - UDP LAN Auto-Discovery (port 45891)
-/// - HTTP Pairing Endpoint (POST /pair) with PIN-derived AES-256-GCM encrypted key exchange
-/// - End-to-End AES-256-GCM Encrypted + HMAC-Authenticated WebSocket Mesh (port 45892)
-/// Safe on shared university / campus Wi-Fi and home networks.
+/// - Hardened HTTP Pairing Endpoint (POST /pair):
+///   * 5 wrong PINs -> 5-minute lockout (HTTP 429)
+///   * Automatic 2-minute PIN expiration
+///   * QR pairing carries an ephemeral 256-bit random key
+///   * Manual PIN pairing uses PBKDF2-HMAC-SHA256 (100,000 iterations + random salt)
+///   * Zero plaintext sharedSecret fallback
+/// - Anti-Replay AES-256-GCM Encrypted WebSocket Mesh (port 45892):
+///   * Handshake nonce cache + ±120s clock skew guard
+///   * Monotonic per-peer sequence counter bound into GCM AAD
 class LanSyncService implements SyncTransport {
   static const int discoveryPort = 45891;
   static const int defaultWsPort = 45892;
+  static const int maxPinAttempts = 5;
+  static const Duration pinTtl = Duration(minutes: 2);
+  static const Duration lockoutDuration = Duration(minutes: 5);
+  static const int pbkdf2Iterations = 100000;
 
   final _incomingCtrl = StreamController<SyncEnvelope>.broadcast();
   final _peersCtrl = StreamController<List<DiscoveredPeer>>.broadcast();
@@ -30,11 +42,21 @@ class LanSyncService implements SyncTransport {
   DeviceRole _localRole = DeviceRole.laptop;
   String _localIp = '127.0.0.1';
   int _serverPort = defaultWsPort;
+
   String _pairingPin = '';
+  String _qrPairingKeyB64 = '';
+  DateTime _pinExpiresAt = DateTime.now();
+  int _failedPinAttempts = 0;
+  DateTime? _pairingLockedUntil;
 
   final Map<String, PairedDevice> _pairedById = {};
   final Map<String, WebSocket> _activeSockets = {};
   final Map<String, DiscoveredPeer> _discovered = {};
+
+  // Anti-replay state
+  final Map<String, DateTime> _seenHandshakeNonces = {};
+  final Map<String, int> _txSeqByPeer = {};
+  final Map<String, int> _rxSeqByPeer = {};
 
   void Function(PairedDevice device)? onNewDevicePaired;
 
@@ -59,26 +81,47 @@ class LanSyncService implements SyncTransport {
   @override
   String get activePairingPin => _pairingPin;
 
+  String get activeQrKey => _qrPairingKeyB64;
+
+  DateTime get pairingPinExpiresAt => _pinExpiresAt;
+
+  bool get isPinExpired => DateTime.now().isAfter(_pinExpiresAt);
+
+  int get pairingPinSecondsLeft =>
+      _pinExpiresAt.difference(DateTime.now()).inSeconds.clamp(0, pinTtl.inSeconds);
+
+  bool get isPairingLocked =>
+      _pairingLockedUntil != null && DateTime.now().isBefore(_pairingLockedUntil!);
+
+  int get pairingLockoutSecondsLeft => _pairingLockedUntil == null
+      ? 0
+      : _pairingLockedUntil!.difference(DateTime.now()).inSeconds.clamp(0, lockoutDuration.inSeconds);
+
   String get qrPairingPayload => jsonEncode({
         'app': 'mongez',
-        'v': 1,
+        'v': 2,
         'host': _localIp,
         'port': _serverPort,
         'pin': _pairingPin,
+        'qrKey': _qrPairingKeyB64,
         'name': _localDeviceName,
         'role': _localRole.name,
       });
 
-  void regeneratePin() {
+  void regeneratePin({Duration? customTtl}) {
     final rng = Random.secure();
     _pairingPin = (100000 + rng.nextInt(900000)).toString();
+    _qrPairingKeyB64 = base64UrlEncode(AesGcm256.randomBytes(32));
+    _pinExpiresAt = DateTime.now().add(customTtl ?? pinTtl);
+    _failedPinAttempts = 0;
   }
 
-  String _generateSecret() {
-    final rng = Random.secure();
-    final bytes = List<int>.generate(32, (_) => rng.nextInt(256));
-    return base64UrlEncode(bytes);
+  /// Exposed for unit tests to verify PIN expiry behavior deterministically.
+  void forceExpirePinForTest() {
+    _pinExpiresAt = DateTime.now().subtract(const Duration(seconds: 5));
   }
+
+  String _generateSecret() => base64UrlEncode(AesGcm256.randomBytes(32));
 
   String _signPayload(String secret, String message) {
     final hmac = Hmac(sha256, utf8.encode(secret));
@@ -142,7 +185,8 @@ class LanSyncService implements SyncTransport {
         }
       }
       return fallback ?? '127.0.0.1';
-    } catch (_) {
+    } catch (e) {
+      MongezLogger.warn('LanSync', 'Failed resolving LAN IP: $e');
       return '127.0.0.1';
     }
   }
@@ -169,6 +213,7 @@ class LanSyncService implements SyncTransport {
             ..headers.contentType = ContentType.json
             ..write(jsonEncode({
               'app': 'mongez',
+              'v': 4,
               'deviceId': _localDeviceId,
               'name': _localDeviceName,
               'role': _localRole.name,
@@ -178,7 +223,8 @@ class LanSyncService implements SyncTransport {
           req.response.statusCode = HttpStatus.notFound;
           await req.response.close();
         }
-      } catch (_) {
+      } catch (e) {
+        MongezLogger.error('LanSync', 'HTTP handler error on ${req.uri.path}', e);
         try {
           req.response.statusCode = HttpStatus.internalServerError;
           await req.response.close();
@@ -188,17 +234,58 @@ class LanSyncService implements SyncTransport {
   }
 
   Future<void> _handlePairRequest(HttpRequest req) async {
-    final body = await utf8.decoder.bind(req).join();
-    final data = jsonDecode(body) as Map<String, dynamic>;
-    final pin = (data['pin'] as String?)?.trim() ?? '';
-    if (pin != _pairingPin) {
+    // 1. Check active lockout (5 failed PIN attempts -> 5 minute cooldown)
+    if (isPairingLocked) {
       req.response
-        ..statusCode = HttpStatus.unauthorized
+        ..statusCode = HttpStatus.tooManyRequests
         ..headers.contentType = ContentType.json
-        ..write(jsonEncode({'error': 'Invalid pairing PIN'}));
+        ..write(jsonEncode({
+          'error': 'Pairing temporarily locked due to repeated invalid PINs',
+          'retryAfterSeconds': pairingLockoutSecondsLeft,
+        }));
       await req.response.close();
       return;
     }
+
+    // 2. Check 2-minute PIN expiry
+    if (isPinExpired) {
+      req.response
+        ..statusCode = HttpStatus.unauthorized
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode({'error': 'Pairing PIN expired. Tap refresh on host.'}));
+      await req.response.close();
+      return;
+    }
+
+    final body = await utf8.decoder.bind(req).join();
+    final data = jsonDecode(body) as Map<String, dynamic>;
+    final pin = (data['pin'] as String?)?.trim() ?? '';
+    final qrKey = (data['qrKey'] as String?)?.trim() ?? '';
+
+    final qrValid = qrKey.isNotEmpty && AesGcm256.constantTimeEquals(qrKey, _qrPairingKeyB64);
+    final pinValid = pin.isNotEmpty && AesGcm256.constantTimeEquals(pin, _pairingPin);
+
+    if (!qrValid && !pinValid) {
+      _failedPinAttempts++;
+      if (_failedPinAttempts >= maxPinAttempts) {
+        _pairingLockedUntil = DateTime.now().add(lockoutDuration);
+        MongezLogger.warn('LanSync', 'Pairing locked for 5m after $maxPinAttempts invalid attempts');
+        regeneratePin();
+      }
+      req.response
+        ..statusCode = isPairingLocked ? HttpStatus.tooManyRequests : HttpStatus.unauthorized
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode({
+          'error': isPairingLocked ? 'Pairing locked for 5 minutes' : 'Invalid pairing PIN',
+          'attemptsRemaining': (maxPinAttempts - _failedPinAttempts).clamp(0, maxPinAttempts),
+        }));
+      await req.response.close();
+      return;
+    }
+
+    // Reset failure counter on valid authentication
+    _failedPinAttempts = 0;
+    _pairingLockedUntil = null;
 
     final remoteId = data['deviceId'] as String;
     final remoteName = (data['name'] as String?) ?? 'Device';
@@ -227,13 +314,27 @@ class LanSyncService implements SyncTransport {
     _pairedById[paired.id] = paired;
     onNewDevicePaired?.call(paired);
 
-    // Protect the newly generated sharedSecret with PIN-derived AES-256-GCM
-    final pairNonce = _generateSecret();
-    final pairKey = AesGcm256.deriveKey('$pin:$pairNonce', context: 'mongez-pair-v2');
+    // Seal sharedSecret with either 256-bit QR key (preferred) or PBKDF2-100k PIN key
+    final Uint8List wrappingKey;
+    final String kdfMode;
+    final Uint8List saltBytes = AesGcm256.randomBytes(16);
+    if (qrValid) {
+      wrappingKey = Uint8List.fromList(base64Url.decode(_qrPairingKeyB64));
+      kdfMode = 'qr-raw-256';
+    } else {
+      wrappingKey = AesGcm256.pbkdf2HmacSha256(
+        password: pin,
+        salt: saltBytes,
+        iterations: pbkdf2Iterations,
+        keyLength: 32,
+      );
+      kdfMode = 'pbkdf2-sha256';
+    }
+
     final sealedSecret = AesGcm256.sealString(
-      key: pairKey,
+      key: wrappingKey,
       plaintext: secret,
-      aad: 'mongez-pair-secret',
+      aad: 'mongez-pair-v3:$kdfMode',
     );
 
     req.response
@@ -246,18 +347,26 @@ class LanSyncService implements SyncTransport {
         'platform': Platform.isWindows ? 'windows' : 'android',
         'host': _localIp,
         'port': _serverPort,
-        'pairNonce': pairNonce,
+        'kdf': kdfMode,
+        'salt': base64UrlEncode(saltBytes),
+        'iter': pbkdf2Iterations,
         'sealedSecret': sealedSecret,
       }));
     await req.response.close();
 
-    // Rotate PIN after successful pairing for security.
+    // Rotate PIN & QR key immediately after successful pairing
     regeneratePin();
+  }
+
+  void _pruneHandshakeNonces() {
+    final cutoff = DateTime.now().subtract(const Duration(minutes: 3));
+    _seenHandshakeNonces.removeWhere((_, ts) => ts.isBefore(cutoff));
   }
 
   Future<void> _handleWsUpgrade(HttpRequest req) async {
     final remoteId = req.uri.queryParameters['deviceId'] ?? '';
     final ts = req.uri.queryParameters['ts'] ?? '';
+    final nonce = req.uri.queryParameters['nonce'] ?? '';
     final sig = req.uri.queryParameters['sig'] ?? '';
 
     final device = _pairedById[remoteId];
@@ -267,22 +376,35 @@ class LanSyncService implements SyncTransport {
       return;
     }
 
-    // Reject stale handshake timestamps (> 2 minutes skew) to prevent replay attacks
+    // 1. Reject stale handshake timestamps (> 2 minutes skew)
     final parsedTs = int.tryParse(ts);
     if (parsedTs == null ||
+        nonce.length < 8 ||
         (DateTime.now().millisecondsSinceEpoch - parsedTs).abs() > 120_000) {
       req.response.statusCode = HttpStatus.forbidden;
       await req.response.close();
       return;
     }
 
-    final expected = _signPayload(device.sharedSecret, '$remoteId:$ts');
-    if (sig != expected) {
+    // 2. Anti-replay: reject any reused handshake nonce!
+    _pruneHandshakeNonces();
+    final nonceKey = '$remoteId:$nonce';
+    if (_seenHandshakeNonces.containsKey(nonceKey)) {
+      MongezLogger.warn('LanSync', 'Rejected replayed WebSocket handshake from $remoteId');
       req.response.statusCode = HttpStatus.forbidden;
       await req.response.close();
       return;
     }
 
+    // 3. Constant-time HMAC verification
+    final expected = _signPayload(device.sharedSecret, '$remoteId:$ts:$nonce');
+    if (!AesGcm256.constantTimeEquals(sig, expected)) {
+      req.response.statusCode = HttpStatus.forbidden;
+      await req.response.close();
+      return;
+    }
+
+    _seenHandshakeNonces[nonceKey] = DateTime.now();
     final socket = await WebSocketTransformer.upgrade(req);
     _registerSocket(remoteId, socket);
   }
@@ -293,6 +415,9 @@ class LanSyncService implements SyncTransport {
       unawaited(old.close());
     }
     _activeSockets[peerId] = socket;
+    // Reset per-connection monotonic sequence counters cleanly
+    _txSeqByPeer[peerId] = 0;
+    _rxSeqByPeer[peerId] = 0;
     _emitOnlineSet();
 
     socket.listen(
@@ -303,22 +428,35 @@ class LanSyncService implements SyncTransport {
           final peer = _pairedById[peerId];
           if (peer == null) return;
 
-          // Decrypt & verify AES-256-GCM authenticated packet
+          // Verify monotonic sequence number (rejects replayed messages!)
+          final seq = map['seq'];
+          final lastRx = _rxSeqByPeer[peerId] ?? 0;
+          if (seq is! int || seq <= lastRx) {
+            MongezLogger.warn('LanSync', 'Dropped replayed/out-of-order packet (seq=$seq <= $lastRx)');
+            return;
+          }
+
           final aesKey = AesGcm256.deriveKey(peer.sharedSecret);
           final envelopeJson = AesGcm256.openString(
             key: aesKey,
             packet: map,
-            aad: 'mongez-ws-v2',
+            aad: 'mongez-ws-v3:$seq',
           );
-          if (envelopeJson == null) return;
+          if (envelopeJson == null) {
+            MongezLogger.warn('LanSync', 'Dropped packet failing AES-256-GCM auth from $peerId');
+            return;
+          }
 
+          _rxSeqByPeer[peerId] = seq;
           final env = SyncEnvelope.fromJson(
             jsonDecode(envelopeJson) as Map<String, dynamic>,
           );
           if (env.senderId != _localDeviceId) {
             _incomingCtrl.add(env);
           }
-        } catch (_) {}
+        } catch (e) {
+          MongezLogger.warn('LanSync', 'Error handling WebSocket packet: $e');
+        }
       },
       onDone: () {
         if (_activeSockets[peerId] == socket) {
@@ -326,7 +464,8 @@ class LanSyncService implements SyncTransport {
           _emitOnlineSet();
         }
       },
-      onError: (_) {
+      onError: (e) {
+        MongezLogger.warn('LanSync', 'WebSocket error for $peerId: $e');
         if (_activeSockets[peerId] == socket) {
           _activeSockets.remove(peerId);
           _emitOnlineSet();
@@ -345,7 +484,8 @@ class LanSyncService implements SyncTransport {
       if (device.host.isEmpty) continue;
       try {
         final ts = DateTime.now().millisecondsSinceEpoch.toString();
-        final sig = _signPayload(device.sharedSecret, '$_localDeviceId:$ts');
+        final nonce = base64UrlEncode(AesGcm256.randomBytes(12));
+        final sig = _signPayload(device.sharedSecret, '$_localDeviceId:$ts:$nonce');
         final uri = Uri(
           scheme: 'ws',
           host: device.host,
@@ -354,6 +494,7 @@ class LanSyncService implements SyncTransport {
           queryParameters: {
             'deviceId': _localDeviceId,
             'ts': ts,
+            'nonce': nonce,
             'sig': sig,
           },
         );
@@ -374,6 +515,7 @@ class LanSyncService implements SyncTransport {
     required String localDeviceId,
     required String localDeviceName,
     required DeviceRole localRole,
+    String? qrKey,
   }) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     try {
@@ -381,6 +523,7 @@ class LanSyncService implements SyncTransport {
       req.headers.contentType = ContentType.json;
       req.write(jsonEncode({
         'pin': pin.trim(),
+        if (qrKey != null && qrKey.isNotEmpty) 'qrKey': qrKey.trim(),
         'deviceId': localDeviceId,
         'name': localDeviceName,
         'role': localRole.name,
@@ -394,20 +537,30 @@ class LanSyncService implements SyncTransport {
       final body = await utf8.decoder.bind(res).join();
       final data = jsonDecode(body) as Map<String, dynamic>;
 
-      String? secret;
-      if (data['sealedSecret'] is Map && data['pairNonce'] is String) {
-        final pairKey = AesGcm256.deriveKey(
-          '${pin.trim()}:${data['pairNonce']}',
-          context: 'mongez-pair-v2',
+      // Strict authenticated decryption — ZERO plaintext sharedSecret fallback!
+      if (data['sealedSecret'] is! Map) return null;
+      final kdfMode = (data['kdf'] as String?) ?? '';
+      Uint8List? unwrapKey;
+      if (kdfMode == 'qr-raw-256' && qrKey != null && qrKey.isNotEmpty) {
+        unwrapKey = Uint8List.fromList(base64Url.decode(qrKey.trim()));
+      } else if (kdfMode == 'pbkdf2-sha256' && data['salt'] is String) {
+        final salt = Uint8List.fromList(base64Url.decode(data['salt'] as String));
+        final iter = (data['iter'] as int?) ?? pbkdf2Iterations;
+        if (iter < 10000) return null;
+        unwrapKey = AesGcm256.pbkdf2HmacSha256(
+          password: pin.trim(),
+          salt: salt,
+          iterations: iter,
+          keyLength: 32,
         );
-        secret = AesGcm256.openString(
-          key: pairKey,
-          packet: Map<String, dynamic>.from(data['sealedSecret'] as Map),
-          aad: 'mongez-pair-secret',
-        );
-      } else if (data['sharedSecret'] is String) {
-        secret = data['sharedSecret'] as String;
       }
+      if (unwrapKey == null || unwrapKey.length != 32) return null;
+
+      final secret = AesGcm256.openString(
+        key: unwrapKey,
+        packet: Map<String, dynamic>.from(data['sealedSecret'] as Map),
+        aad: 'mongez-pair-v3:$kdfMode',
+      );
       if (secret == null || secret.isEmpty) return null;
 
       final paired = PairedDevice(
@@ -427,10 +580,18 @@ class LanSyncService implements SyncTransport {
       _pairedById[paired.id] = paired;
       unawaited(_connectToOfflinePairedDevices());
       return paired;
-    } catch (_) {
+    } catch (e) {
+      MongezLogger.warn('LanSync', 'Pairing failed with $host:$port: $e');
       return null;
     } finally {
       client.close(force: true);
+    }
+  }
+
+  /// Sends a pre-built wire string directly (used by security tests to attempt replay attacks).
+  void debugSendRawToFirstPeer(String rawWire) {
+    if (_activeSockets.isNotEmpty) {
+      _activeSockets.values.first.add(rawWire);
     }
   }
 
@@ -440,16 +601,20 @@ class LanSyncService implements SyncTransport {
     for (final entry in _activeSockets.entries.toList()) {
       final peer = _pairedById[entry.key];
       if (peer == null) continue;
+      final nextSeq = (_txSeqByPeer[entry.key] ?? 0) + 1;
+      _txSeqByPeer[entry.key] = nextSeq;
       final aesKey = AesGcm256.deriveKey(peer.sharedSecret);
       final sealed = AesGcm256.sealString(
         key: aesKey,
         plaintext: encodedEnvelope,
-        aad: 'mongez-ws-v2',
+        aad: 'mongez-ws-v3:$nextSeq',
       );
+      sealed['seq'] = nextSeq;
       final wire = jsonEncode(sealed);
       try {
         entry.value.add(wire);
-      } catch (_) {
+      } catch (e) {
+        MongezLogger.warn('LanSync', 'Socket send failed for ${entry.key}: $e');
         _activeSockets.remove(entry.key);
         _emitOnlineSet();
       }
@@ -490,7 +655,6 @@ class LanSyncService implements SyncTransport {
           );
           _discovered[id] = peer;
 
-          // Update IP if an already-paired device got a new DHCP IP on Wi-Fi!
           final existing = _pairedById[id];
           if (existing != null &&
               (existing.host != peer.host || existing.port != peer.port)) {
@@ -509,8 +673,8 @@ class LanSyncService implements SyncTransport {
         _pruneAndEmitPeers();
       });
       _sendDiscoveryBeacon();
-    } catch (_) {
-      // UDP bind can fail if restricted; direct IP/QR pairing still works.
+    } catch (e) {
+      MongezLogger.warn('LanSync', 'UDP discovery bind unavailable: $e');
     }
   }
 

@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:fontFamily="monospace"
             android:text="🔥 0d"
-            android:textColor="#F59E0B"
+            android:textColor="@color/widget_amber"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -30,7 +30,7 @@
             android:layout_marginLeft="10dp"
             android:layout_weight="1"
             android:text="0m اليوم"
-            android:textColor="#2CE5A7"
+            android:textColor="@color/widget_secondary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -44,7 +44,7 @@
             android:paddingRight="9dp"
             android:paddingBottom="3dp"
             android:text="🔒 0"
-            android:textColor="#C4B5FD"
+            android:textColor="@color/widget_accent"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -65,6 +65,6 @@
         android:ellipsize="end"
         android:maxLines="2"
         android:text="💬 واتساب VIP · جاهز لاستقبال رسائلك المهمة"
-        android:textColor="#D6DAF0"
+        android:textColor="@color/widget_text_secondary"
         android:textSize="12sp" />
 </LinearLayout>

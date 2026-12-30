@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark Mode: Aura Deep Obsidian Liquid Glass -->
+    <color name="widget_bg_start">#F2181529</color>
+    <color name="widget_bg_end">#F20A0A12</color>
+    <color name="widget_stroke">#667C5CFF</color>
+    <color name="widget_text_primary">#FFFFFF</color>
+    <color name="widget_text_secondary">#D6DAF0</color>
+    <color name="widget_text_muted">#A4A8BC</color>
+    <color name="widget_accent">#C4B5FD</color>
+    <color name="widget_accent_pill_bg">#337C5CFF</color>
+    <color name="widget_secondary">#2CE5A7</color>
+    <color name="widget_cyan">#4FC3F7</color>
+    <color name="widget_amber">#F59E0B</color>
+    <color name="widget_danger">#FF5C7A</color>
+    <color name="widget_surface_chip">#292542</color>
+</resources>

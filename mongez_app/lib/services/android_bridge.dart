@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/services.dart';
+import '../core/utils/mongez_logger.dart';
 import '../data/models/models.dart';
 
 /// Native Android bridge connecting Flutter to:
@@ -168,6 +169,12 @@ class AndroidBridge {
     int mutedCount = 0,
     String latestVip = '💬 واتساب VIP · جاهز لرسائلك المهمة',
     int weekMask = 0,
+    String nextExamTitle = '',
+    int nextExamDays = -1,
+    int nextExamDone = 0,
+    int nextExamTotal = 0,
+    bool rainActive = false,
+    bool dndActive = false,
   }) async {
     if (!isSupported) return;
     try {
@@ -185,8 +192,16 @@ class AndroidBridge {
         'mutedCount': mutedCount,
         'latestVip': latestVip,
         'weekMask': weekMask,
+        'nextExamTitle': nextExamTitle,
+        'nextExamDays': nextExamDays,
+        'nextExamDone': nextExamDone,
+        'nextExamTotal': nextExamTotal,
+        'rainActive': rainActive,
+        'dndActive': dndActive,
       });
-    } catch (_) {}
+    } catch (e) {
+      MongezLogger.warn('AndroidBridge', 'updateHomeWidgets failed: $e');
+    }
   }
 
   Future<void> updateLiveDrop({

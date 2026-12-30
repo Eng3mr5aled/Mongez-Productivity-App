@@ -128,7 +128,7 @@ class MongezThemeTokens extends ThemeExtension<MongezThemeTokens> {
     border: Color(0x1C3C2E20),
     borderHighlight: Color(0x343C2E20),
     textPrimary: Color(0xFF221D17),
-    textMuted: Color(0xFF7C7062),
+    textMuted: Color(0xFF5B5146),
     accent: Color(0xFFD66832),
     accentOnColor: Color(0xFFFFFFFF),
     accentSoft: Color(0x22D66832),
@@ -179,7 +179,7 @@ class MongezThemeTokens extends ThemeExtension<MongezThemeTokens> {
     border: Color(0x1F1C1B1A),
     borderHighlight: Color(0x386366F1),
     textPrimary: Color(0xFF1C1B1A),
-    textMuted: Color(0xFF6B6560),
+    textMuted: Color(0xFF57514C),
     accent: Color(0xFF6344F5),
     accentOnColor: Color(0xFFFFFFFF),
     accentSoft: Color(0x1F6344F5),
@@ -229,7 +229,7 @@ class MongezThemeTokens extends ThemeExtension<MongezThemeTokens> {
     border: Color(0x240F1113),
     borderHighlight: Color(0x4A0F1113),
     textPrimary: Color(0xFF111315),
-    textMuted: Color(0xFF5C6168),
+    textMuted: Color(0xFF4C5158),
     accent: Color(0xFFEA4415),
     accentOnColor: Color(0xFFFFFFFF),
     accentSoft: Color(0x22EA4415),
@@ -435,11 +435,11 @@ class MongezTheme {
         labelStyle: WidgetStateTextStyle.resolveWith(
           (states) => TextStyle(
             color: states.contains(WidgetState.selected) ? c.accent : c.textPrimary,
-            fontSize: 12.5,
+            fontSize: 13,
             fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
-        secondaryLabelStyle: TextStyle(color: c.accent, fontSize: 12.5, fontWeight: FontWeight.w700),
+        secondaryLabelStyle: TextStyle(color: c.accent, fontSize: 13, fontWeight: FontWeight.w700),
         side: WidgetStateBorderSide.resolveWith(
           (states) => BorderSide(
             color: states.contains(WidgetState.selected) ? c.accent : c.borderHighlight,

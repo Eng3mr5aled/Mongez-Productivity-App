@@ -29,7 +29,7 @@ class DatabaseService {
 
     _db = await openDatabase(
       _dbPath,
-      version: 2,
+      version: 3,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
         await db.rawQuery('PRAGMA journal_mode = WAL');
@@ -49,6 +49,32 @@ class DatabaseService {
             )
           ''');
           await db.execute('CREATE INDEX IF NOT EXISTS idx_wa_received ON whatsapp_messages(received_at DESC)');
+        }
+        if (oldVersion < 3) {
+          try {
+            await db.execute("ALTER TABLE tasks ADD COLUMN recurrence_rule TEXT NOT NULL DEFAULT ''");
+          } catch (_) {}
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS tombstones (
+              entity_type TEXT NOT NULL,
+              entity_id TEXT NOT NULL,
+              deleted_at INTEGER NOT NULL,
+              PRIMARY KEY (entity_type, entity_id)
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS exam_plans (
+              id TEXT PRIMARY KEY,
+              course_tag TEXT NOT NULL,
+              title TEXT NOT NULL,
+              exam_date INTEGER NOT NULL,
+              total_chapters INTEGER NOT NULL,
+              completed_chapters INTEGER NOT NULL DEFAULT 0,
+              minutes_per_chapter INTEGER NOT NULL DEFAULT 50,
+              notes TEXT NOT NULL DEFAULT '',
+              updated_at INTEGER NOT NULL
+            )
+          ''');
         }
       },
     );
@@ -97,6 +123,7 @@ class DatabaseService {
         done_pomodoros INTEGER NOT NULL DEFAULT 0,
         is_completed INTEGER NOT NULL DEFAULT 0,
         time_slot TEXT NOT NULL DEFAULT '',
+        recurrence_rule TEXT NOT NULL DEFAULT '',
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
       )
@@ -221,6 +248,29 @@ class DatabaseService {
       )
     ''');
     await db.execute('CREATE INDEX idx_wa_received ON whatsapp_messages(received_at DESC)');
+
+    await db.execute('''
+      CREATE TABLE tombstones (
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        deleted_at INTEGER NOT NULL,
+        PRIMARY KEY (entity_type, entity_id)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE exam_plans (
+        id TEXT PRIMARY KEY,
+        course_tag TEXT NOT NULL,
+        title TEXT NOT NULL,
+        exam_date INTEGER NOT NULL,
+        total_chapters INTEGER NOT NULL,
+        completed_chapters INTEGER NOT NULL DEFAULT 0,
+        minutes_per_chapter INTEGER NOT NULL DEFAULT 50,
+        notes TEXT NOT NULL DEFAULT '',
+        updated_at INTEGER NOT NULL
+      )
+    ''');
 
     await db.execute('CREATE INDEX idx_sessions_started ON focus_sessions(started_at DESC)');
     await db.execute('CREATE INDEX idx_quarantine_received ON quarantined_notifications(received_at DESC)');
@@ -540,10 +590,40 @@ class DatabaseService {
     await _database.delete('whatsapp_messages', where: 'chat_name = ?', whereArgs: [chatName]);
   }
 
+  // ---------- Sync Tombstones (v4.2) ----------
+  Future<List<SyncTombstone>> getTombstones() async {
+    final rows = await _database.query('tombstones');
+    return rows.map(SyncTombstone.fromMap).toList();
+  }
+
+  Future<void> upsertTombstone(SyncTombstone t) async {
+    final db = _db;
+    if (db == null || !db.isOpen) return;
+    await db.insert('tombstones', t.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  // ---------- Exam Countdown & Syllabus Plans (v4.4) ----------
+  Future<List<ExamPlanItem>> getExamPlans() async {
+    final rows = await _database.query('exam_plans', orderBy: 'exam_date ASC');
+    return rows.map(ExamPlanItem.fromMap).toList();
+  }
+
+  Future<void> upsertExamPlan(ExamPlanItem item) async {
+    final db = _db;
+    if (db == null || !db.isOpen) return;
+    await db.insert('exam_plans', item.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> deleteExamPlan(String id) async {
+    final db = _db;
+    if (db == null || !db.isOpen) return;
+    await db.delete('exam_plans', where: 'id = ?', whereArgs: [id]);
+  }
+
   // ---------- Full JSON Backup & Restore ----------
   Future<String> exportFullBackupJson() async {
     final data = {
-      'schema_version': 2,
+      'schema_version': 3,
       'exported_at': DateTime.now().toIso8601String(),
       'settings': await getAllSettings(),
       'tasks': (await getTasks()).map((t) => t.toSyncJson()).toList(),
@@ -556,6 +636,8 @@ class DatabaseService {
       'spotify_playlists': (await getSpotifyPlaylists()).map((s) => s.toMap()).toList(),
       'study_notes': (await getStudyNotes()).map((n) => n.toMap()).toList(),
       'whatsapp_messages': (await getWaMessages(limit: 1000)).map((w) => w.toMap()).toList(),
+      'tombstones': (await getTombstones()).map((t) => t.toMap()).toList(),
+      'exam_plans': (await getExamPlans()).map((e) => e.toMap()).toList(),
     };
     return const JsonEncoder.withIndent('  ').convert(data);
   }
@@ -657,6 +739,24 @@ class DatabaseService {
         for (final raw in decoded['whatsapp_messages'] as List) {
           await txn.insert(
             'whatsapp_messages',
+            Map<String, dynamic>.from(raw as Map),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      }
+      if (decoded['tombstones'] is List) {
+        for (final raw in decoded['tombstones'] as List) {
+          await txn.insert(
+            'tombstones',
+            Map<String, dynamic>.from(raw as Map),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      }
+      if (decoded['exam_plans'] is List) {
+        for (final raw in decoded['exam_plans'] as List) {
+          await txn.insert(
+            'exam_plans',
             Map<String, dynamic>.from(raw as Map),
             conflictAlgorithm: ConflictAlgorithm.replace,
           );

@@ -149,6 +149,7 @@ class TaskItem {
     this.donePomodoros = 0,
     this.isCompleted = false,
     this.timeSlot = '',
+    this.recurrenceRule = '', // '' | 'daily' | 'weekdays' | 'weekly'
     this.subtasks = const [],
     required this.createdAt,
     required this.updatedAt,
@@ -163,6 +164,7 @@ class TaskItem {
   final int donePomodoros;
   final bool isCompleted;
   final String timeSlot; // e.g. '10:00 - 11:30'
+  final String recurrenceRule;
   final List<SubtaskItem> subtasks;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -178,6 +180,7 @@ class TaskItem {
     int? donePomodoros,
     bool? isCompleted,
     String? timeSlot,
+    String? recurrenceRule,
     List<SubtaskItem>? subtasks,
     DateTime? updatedAt,
   }) {
@@ -191,6 +194,7 @@ class TaskItem {
       donePomodoros: donePomodoros ?? this.donePomodoros,
       isCompleted: isCompleted ?? this.isCompleted,
       timeSlot: timeSlot ?? this.timeSlot,
+      recurrenceRule: recurrenceRule ?? this.recurrenceRule,
       subtasks: subtasks ?? this.subtasks,
       createdAt: createdAt,
       updatedAt: updatedAt ?? DateTime.now(),
@@ -207,6 +211,7 @@ class TaskItem {
         'done_pomodoros': donePomodoros,
         'is_completed': isCompleted ? 1 : 0,
         'time_slot': timeSlot,
+        'recurrence_rule': recurrenceRule,
         'created_at': createdAt.millisecondsSinceEpoch,
         'updated_at': updatedAt.millisecondsSinceEpoch,
       };
@@ -227,6 +232,7 @@ class TaskItem {
         donePomodoros: (m['done_pomodoros'] as int?) ?? 0,
         isCompleted: (m['is_completed'] as int? ?? 0) == 1,
         timeSlot: (m['time_slot'] as String?) ?? '',
+        recurrenceRule: (m['recurrence_rule'] as String?) ?? '',
         subtasks: subtasks ??
             ((m['subtasks'] as List?)
                     ?.map((e) => SubtaskItem.fromMap(Map<String, dynamic>.from(e as Map)))
@@ -808,6 +814,128 @@ class WhatsAppVipMessage {
         canReply: (m['can_reply'] == true) || ((m['can_reply'] as int? ?? 0) == 1) || (m['canReply'] == true),
         receivedAt: DateTime.fromMillisecondsSinceEpoch(
           (m['received_at'] as int?) ?? (m['receivedAt'] as int?) ?? DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+}
+
+/// Tombstone record preventing offline-deleted items from resurrecting on LAN reconnect (v4.2).
+class SyncTombstone {
+  const SyncTombstone({
+    required this.entityType,
+    required this.entityId,
+    required this.deletedAt,
+  });
+
+  final String entityType; // 'task' | 'study_note' | 'parking_note' | 'exam'
+  final String entityId;
+  final DateTime deletedAt;
+
+  Map<String, dynamic> toMap() => {
+        'entity_type': entityType,
+        'entity_id': entityId,
+        'deleted_at': deletedAt.millisecondsSinceEpoch,
+      };
+
+  factory SyncTombstone.fromMap(Map<String, dynamic> m) => SyncTombstone(
+        entityType: m['entity_type'] as String,
+        entityId: m['entity_id'] as String,
+        deletedAt: DateTime.fromMillisecondsSinceEpoch(
+          (m['deleted_at'] as int?) ?? DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+}
+
+/// Engineering Exam Countdown & Syllabus-to-Daily-Pomodoro Planner item (v4.4).
+class ExamPlanItem {
+  const ExamPlanItem({
+    required this.id,
+    required this.courseTag,
+    required this.title,
+    required this.examDate,
+    required this.totalChapters,
+    this.completedChapters = 0,
+    this.minutesPerChapter = 50,
+    this.notes = '',
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String courseTag;
+  final String title;
+  final DateTime examDate;
+  final int totalChapters;
+  final int completedChapters;
+  final int minutesPerChapter;
+  final String notes;
+  final DateTime updatedAt;
+
+  int get daysRemaining {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(examDate.year, examDate.month, examDate.day);
+    return target.difference(today).inDays.clamp(0, 3650);
+  }
+
+  int get remainingChapters => (totalChapters - completedChapters).clamp(0, totalChapters);
+
+  double get progress =>
+      totalChapters <= 0 ? 1.0 : (completedChapters / totalChapters).clamp(0.0, 1.0);
+
+  int dailyPomodorosNeeded({int focusMinutesPerBlock = 50}) {
+    if (remainingChapters <= 0) return 0;
+    final totalMins = remainingChapters * minutesPerChapter;
+    final days = daysRemaining <= 0 ? 1 : daysRemaining;
+    final minsPerDay = totalMins / days;
+    return (minsPerDay / focusMinutesPerBlock.clamp(15, 120)).ceil().clamp(1, 20);
+  }
+
+  ExamPlanItem copyWith({
+    String? courseTag,
+    String? title,
+    DateTime? examDate,
+    int? totalChapters,
+    int? completedChapters,
+    int? minutesPerChapter,
+    String? notes,
+    DateTime? updatedAt,
+  }) =>
+      ExamPlanItem(
+        id: id,
+        courseTag: courseTag ?? this.courseTag,
+        title: title ?? this.title,
+        examDate: examDate ?? this.examDate,
+        totalChapters: totalChapters ?? this.totalChapters,
+        completedChapters: completedChapters ?? this.completedChapters,
+        minutesPerChapter: minutesPerChapter ?? this.minutesPerChapter,
+        notes: notes ?? this.notes,
+        updatedAt: updatedAt ?? DateTime.now(),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'course_tag': courseTag,
+        'title': title,
+        'exam_date': examDate.millisecondsSinceEpoch,
+        'total_chapters': totalChapters,
+        'completed_chapters': completedChapters,
+        'minutes_per_chapter': minutesPerChapter,
+        'notes': notes,
+        'updated_at': updatedAt.millisecondsSinceEpoch,
+      };
+
+  factory ExamPlanItem.fromMap(Map<String, dynamic> m) => ExamPlanItem(
+        id: m['id'] as String,
+        courseTag: (m['course_tag'] as String?) ?? '#CSE',
+        title: m['title'] as String,
+        examDate: DateTime.fromMillisecondsSinceEpoch(
+          (m['exam_date'] as int?) ?? DateTime.now().add(const Duration(days: 7)).millisecondsSinceEpoch,
+        ),
+        totalChapters: (m['total_chapters'] as int?) ?? 6,
+        completedChapters: (m['completed_chapters'] as int?) ?? 0,
+        minutesPerChapter: (m['minutes_per_chapter'] as int?) ?? 50,
+        notes: (m['notes'] as String?) ?? '',
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(
+          (m['updated_at'] as int?) ?? DateTime.now().millisecondsSinceEpoch,
         ),
       );
 }

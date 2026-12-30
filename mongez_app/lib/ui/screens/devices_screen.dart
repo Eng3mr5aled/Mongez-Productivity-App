@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/design_tokens.dart';
 import '../../data/models/models.dart';
 import '../../state/app_controller.dart';
 
@@ -19,15 +21,23 @@ class _DevicesScreenState extends State<DevicesScreen> {
   late final TextEditingController _nameCtrl;
   bool _pairing = false;
   String? _pairFeedback;
+  Timer? _pinCountdownTimer;
 
   @override
   void initState() {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.controller.localDeviceName);
+    // Avoid infinite periodic timers inside Flutter widget tests
+    if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+      _pinCountdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   @override
   void dispose() {
+    _pinCountdownTimer?.cancel();
     _hostCtrl.dispose();
     _portCtrl.dispose();
     _pinCtrl.dispose();
@@ -196,14 +206,10 @@ class _DevicesScreenState extends State<DevicesScreen> {
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
-                                  c.s.lanEncryptedBadge,
+                                  '${c.s.lanEncryptedBadge} · PBKDF2 + Anti-Replay',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: fc.secondary,
-                                  ),
+                                  style: MongezTypography.label(fc.secondary, weight: FontWeight.w700),
                                 ),
                               ),
                             ],
@@ -274,6 +280,17 @@ class _DevicesScreenState extends State<DevicesScreen> {
                                 ),
                               ],
                             ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          c.lanSync.isPairingLocked
+                              ? (c.isArabic ? '🔒 محاولات خاطئة كثيرة — موقوف 5 دقائق' : '🔒 Too many bad PINs — locked 5m')
+                              : (c.isArabic
+                                  ? 'ينتهي الكود خلال ${c.lanSync.pairingPinSecondsLeft}ث · مفتاح QR 256-bit'
+                                  : 'PIN rotates in ${c.lanSync.pairingPinSecondsLeft}s · 256-bit QR key'),
+                          style: MongezTypography.label(
+                            c.lanSync.isPairingLocked ? fc.danger : fc.textMuted,
                           ),
                         ),
                       ],

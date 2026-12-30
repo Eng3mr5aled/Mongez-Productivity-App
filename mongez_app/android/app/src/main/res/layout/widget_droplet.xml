@@ -30,7 +30,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="FLOW"
-                android:textColor="#4FC3F7"
+                android:textColor="@color/widget_cyan"
                 android:textSize="10sp"
                 android:textStyle="bold" />
 
@@ -41,7 +41,7 @@
                 android:layout_marginTop="2dp"
                 android:fontFamily="monospace"
                 android:text="50:00"
-                android:textColor="#FFFFFF"
+                android:textColor="@color/widget_text_primary"
                 android:textSize="24sp"
                 android:textStyle="bold" />
 
@@ -51,7 +51,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="▶ اضغط للتشغيل"
-                android:textColor="#C4B5FD"
+                android:textColor="@color/widget_accent"
                 android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>

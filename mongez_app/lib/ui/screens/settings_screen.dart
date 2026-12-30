@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/design_tokens.dart';
 import '../../state/app_controller.dart';
 import '../widgets/alarm_and_audio_sheets.dart';
 
@@ -46,6 +47,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _backupMessage = widget.controller.isArabic
           ? 'تم استرجاع كل بياناتك بنجاح!'
           : 'All your Mongez data has been restored!';
+    });
+  }
+
+  Future<void> _exportLogs() async {
+    final path = await widget.controller.exportDiagnosticLogs();
+    if (!mounted) return;
+    setState(() {
+      _backupMessage = widget.controller.isArabic
+          ? 'تم تصدير سجل الأعطال (بدون أي كلمات سر) إلى:\n$path'
+          : 'Diagnostic logs exported (secrets redacted) to:\n$path';
     });
   }
 
@@ -254,6 +265,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               onChanged: c.setAmbientEnabled,
                             ),
                           ),
+                          const SizedBox(height: 10),
+                          // 5b. Reduce Motion Accessibility Switch (v5.0)
+                          Material(
+                            color: fc.surfaceSub,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(fc.radiusSm),
+                              side: BorderSide(color: fc.border),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: SwitchListTile(
+                              dense: true,
+                              title: Text(
+                                c.isArabic ? 'تقليل الحركة (Reduce Motion)' : 'Reduce Motion (Accessibility)',
+                                style: MongezTypography.body(fc.textPrimary, weight: FontWeight.w600),
+                              ),
+                              value: c.reduceMotion,
+                              onChanged: c.setReduceMotion,
+                            ),
+                          ),
 
                           const SizedBox(height: 16),
                           const Divider(),
@@ -445,8 +475,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  c.s.widgetsGuideBody,
-                                  style: TextStyle(fontSize: 12.5, color: fc.textMuted, height: 1.45),
+                                  c.isArabic
+                                      ? '6 ويدجت تفاعلية متكيفة تلقائياً مع الوضع الداكن والفاتح: (1) كبسولة البومودورو، (2) مهام بينتو، (3) قطرة الزجاج الدائرية، (4) الستريك وواتساب VIP، (5) عدّاد الامتحانات والشباتر، (6) شريط التحكم السريع (تايمر + مطر + DND)!'
+                                      : '6 Dark & Light adaptive home widgets: (1) Aura Focus Pill, (2) Bento Tasks, (3) Liquid Droplet Orb, (4) Streak & VIP Shield, (5) Exam Countdown Card, (6) Focus + Rain/DND Quick Control Bar!',
+                                  style: MongezTypography.body(fc.textMuted),
                                 ),
                               ],
                             ),
@@ -520,6 +552,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 onPressed: _importBackup,
                                 icon: const Icon(Icons.upload_rounded, size: 17),
                                 label: Text(c.s.importJson, style: const TextStyle(fontSize: 12.5)),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: _exportLogs,
+                                icon: const Icon(Icons.bug_report_outlined, size: 17),
+                                label: Text(
+                                  c.isArabic ? 'تصدير سجل التشخيص' : 'Export Diagnostic Logs',
+                                  style: const TextStyle(fontSize: 12.5),
+                                ),
                               ),
                             ],
                           ),

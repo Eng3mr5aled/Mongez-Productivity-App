@@ -58,6 +58,7 @@ abstract class SyncTransport {
     required String localDeviceId,
     required String localDeviceName,
     required DeviceRole localRole,
+    String? qrKey,
   });
 
   Future<void> broadcast(SyncEnvelope envelope);

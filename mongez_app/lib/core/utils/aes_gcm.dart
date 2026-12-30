@@ -38,10 +38,59 @@ class AesGcm256 {
     return Uint8List.fromList(sha256.convert(utf8.encode('$context:$secret')).bytes);
   }
 
-  /// Generates a fresh 96-bit (12-byte) cryptographic random nonce.
-  static Uint8List generateIv() {
-    return Uint8List.fromList(List<int>.generate(12, (_) => _rng.nextInt(256)));
+  /// Standard RFC 2898 PBKDF2-HMAC-SHA256 key derivation for hardening 6-digit PIN
+  /// pairing against offline dictionary/brute-force attacks (default 100,000 rounds).
+  static Uint8List pbkdf2HmacSha256({
+    required String password,
+    required Uint8List salt,
+    int iterations = 100000,
+    int keyLength = 32,
+  }) {
+    final hmac = Hmac(sha256, utf8.encode(password));
+    const hLen = 32;
+    final blocks = (keyLength + hLen - 1) ~/ hLen;
+    final out = Uint8List(blocks * hLen);
+
+    for (int block = 1; block <= blocks; block++) {
+      final saltBlock = Uint8List(salt.length + 4);
+      saltBlock.setRange(0, salt.length, salt);
+      saltBlock[salt.length] = (block >> 24) & 0xff;
+      saltBlock[salt.length + 1] = (block >> 16) & 0xff;
+      saltBlock[salt.length + 2] = (block >> 8) & 0xff;
+      saltBlock[salt.length + 3] = block & 0xff;
+
+      var u = Uint8List.fromList(hmac.convert(saltBlock).bytes);
+      final t = Uint8List.fromList(u);
+      for (int i = 1; i < iterations; i++) {
+        u = Uint8List.fromList(hmac.convert(u).bytes);
+        for (int j = 0; j < hLen; j++) {
+          t[j] ^= u[j];
+        }
+      }
+      out.setRange((block - 1) * hLen, block * hLen, t);
+    }
+    return Uint8List.sublistView(out, 0, keyLength);
   }
+
+  /// Constant-time string comparison to eliminate timing side-channels on PINs & HMACs.
+  static bool constantTimeEquals(String a, String b) {
+    final ab = utf8.encode(a);
+    final bb = utf8.encode(b);
+    int diff = ab.length ^ bb.length;
+    final len = ab.length < bb.length ? ab.length : bb.length;
+    for (int i = 0; i < len; i++) {
+      diff |= ab[i] ^ bb[i];
+    }
+    return diff == 0;
+  }
+
+  /// Generates random cryptographically secure bytes of length [length].
+  static Uint8List randomBytes(int length) {
+    return Uint8List.fromList(List<int>.generate(length, (_) => _rng.nextInt(256)));
+  }
+
+  /// Generates a fresh 96-bit (12-byte) cryptographic random nonce.
+  static Uint8List generateIv() => randomBytes(12);
 
   /// Encrypts [plaintext] with 32-byte [key] and 12-byte [iv].
   /// Returns `(ciphertext, tag)` where `tag` is 16 bytes.

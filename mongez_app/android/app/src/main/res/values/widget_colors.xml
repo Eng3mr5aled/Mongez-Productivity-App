@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light Mode: Wabi Alabaster Liquid Glass (WCAG AA Verified!) -->
+    <color name="widget_bg_start">#F7FFFFFF</color>
+    <color name="widget_bg_end">#F2EEE6DF</color>
+    <color name="widget_stroke">#406344F5</color>
+    <color name="widget_text_primary">#1C1B1A</color>
+    <color name="widget_text_secondary">#433E39</color>
+    <color name="widget_text_muted">#665E57</color>
+    <color name="widget_accent">#5B3BE8</color>
+    <color name="widget_accent_pill_bg">#225B3BE8</color>
+    <color name="widget_secondary">#058458</color>
+    <color name="widget_cyan">#0284C7</color>
+    <color name="widget_amber">#C96A00</color>
+    <color name="widget_danger">#D92B4B</color>
+    <color name="widget_surface_chip">#EAE2DB</color>
+</resources>

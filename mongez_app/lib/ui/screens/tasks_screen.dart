@@ -1,7 +1,10 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/design_tokens.dart';
 import '../../data/models/models.dart';
 import '../../state/app_controller.dart';
+import '../widgets/mongez_primitives.dart';
 
 class TasksScreen extends StatefulWidget {
   const TasksScreen({super.key, required this.controller, this.onNavigateTab});
@@ -37,6 +40,8 @@ class _TasksScreenState extends State<TasksScreen> {
     int prio = task.priority;
     int est = task.estPomodoros;
     String tag = task.tag;
+    String recurrence = task.recurrenceRule;
+    final suggestedPom = c.calibratedPomodorosFor(tag, est);
 
     await showDialog<void>(
       context: context,
@@ -86,6 +91,33 @@ class _TasksScreenState extends State<TasksScreen> {
                           ),
                         ),
                       ],
+                    ),
+                    if (suggestedPom != est) ...[
+                      const SizedBox(height: 8),
+                      ActionChip(
+                        avatar: Icon(Icons.auto_awesome_rounded, size: 15, color: ctx.fc.secondary),
+                        label: Text(
+                          c.isArabic
+                              ? 'تقدير ذكي لـ $tag: $suggestedPom بومودورو'
+                              : 'Calibrated for $tag: $suggestedPom pom',
+                          style: MongezTypography.label(ctx.fc.secondary, weight: FontWeight.w700),
+                        ),
+                        onPressed: () => setModal(() => est = suggestedPom.clamp(1, 10)),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: recurrence,
+                      decoration: InputDecoration(
+                        labelText: c.isArabic ? 'التكرار التلقائي' : 'Recurrence',
+                      ),
+                      items: [
+                        DropdownMenuItem(value: '', child: Text(c.isArabic ? 'مرة واحدة' : 'One-time')),
+                        DropdownMenuItem(value: 'daily', child: Text(c.isArabic ? 'يومياً' : 'Daily')),
+                        DropdownMenuItem(value: 'weekdays', child: Text(c.isArabic ? 'أيام الدراسة' : 'Weekdays')),
+                        DropdownMenuItem(value: 'weekly', child: Text(c.isArabic ? 'أسبوعياً' : 'Weekly')),
+                      ],
+                      onChanged: (v) => setModal(() => recurrence = v ?? ''),
                     ),
                     const SizedBox(height: 12),
                     Directionality(
@@ -185,6 +217,7 @@ class _TasksScreenState extends State<TasksScreen> {
                     priority: prio,
                     estPomodoros: est,
                     tag: tag,
+                    recurrenceRule: recurrence,
                   ));
                   Navigator.pop(ctx);
                 },
@@ -451,96 +484,105 @@ class _TasksScreenState extends State<TasksScreen> {
                                     color: tk.id == c.activeTaskId ? fc.accent : fc.border,
                                   ),
                                 ),
-                                child: Row(
-                                  children: [
-                                    Checkbox(
-                                      value: tk.isCompleted,
-                                      activeColor: fc.secondary,
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                                      onChanged: (_) => c.toggleTaskCompleted(tk.id),
-                                    ),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            tk.title,
-                                            style: TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w600,
-                                              decoration: tk.isCompleted ? TextDecoration.lineThrough : null,
-                                              color: tk.isCompleted ? fc.textMuted : fc.textPrimary,
+                                child: AnimatedOpacity(
+                                  duration: MongezMotion.resolve(context, MongezMotion.medium),
+                                  opacity: tk.isCompleted ? 0.62 : 1.0,
+                                  child: Row(
+                                    children: [
+                                      MongezCheckDraw(
+                                        checked: tk.isCompleted,
+                                        semanticLabel: tk.title,
+                                        onToggle: () => c.toggleTaskCompleted(tk.id),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              tk.title,
+                                              style: MongezTypography.body(
+                                                tk.isCompleted ? fc.textMuted : fc.textPrimary,
+                                                weight: FontWeight.w600,
+                                              ).copyWith(
+                                                decoration: tk.isCompleted ? TextDecoration.lineThrough : null,
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Wrap(
-                                            spacing: 6,
-                                            runSpacing: 4,
-                                            children: [
-                                              _Badge(
-                                                text: tk.priorityLabel,
-                                                bg: tk.priority == 0 ? fc.dangerSoft : fc.accentSoft,
-                                                fg: tk.priority == 0 ? fc.danger : fc.accent,
-                                              ),
-                                              _Badge(text: tk.tag, bg: fc.secondarySoft, fg: fc.secondary),
-                                              Directionality(
-                                                textDirection: TextDirection.ltr,
-                                                child: Text(
-                                                  '${tk.donePomodoros}/${tk.estPomodoros} pom',
-                                                  style: TextStyle(fontFamily: 'MongezMono', fontSize: 11, color: fc.textMuted),
-                                                ),
-                                              ),
-                                              if (tk.timeSlot.isNotEmpty)
-                                                Directionality(
-                                                  textDirection: TextDirection.ltr,
-                                                  child: Text(tk.timeSlot, style: TextStyle(fontSize: 11, color: fc.accent)),
-                                                ),
-                                            ],
-                                          ),
-                                          if (tk.subtasks.isNotEmpty) ...[
-                                            const SizedBox(height: 6),
-                                            Row(
+                                            const SizedBox(height: 4),
+                                            Wrap(
+                                              spacing: 6,
+                                              runSpacing: 4,
                                               children: [
-                                                Expanded(
-                                                  child: ClipRRect(
-                                                    borderRadius: BorderRadius.circular(999),
-                                                    child: LinearProgressIndicator(
-                                                      value: tk.subtasks.where((s) => s.isDone).length / tk.subtasks.length,
-                                                      minHeight: 4,
-                                                      backgroundColor: fc.surface,
-                                                      color: fc.secondary,
-                                                    ),
-                                                  ),
+                                                _Badge(
+                                                  text: tk.priorityLabel,
+                                                  bg: tk.priority == 0 ? fc.dangerSoft : fc.accentSoft,
+                                                  fg: tk.priority == 0 ? fc.danger : fc.accent,
                                                 ),
-                                                const SizedBox(width: 8),
+                                                _Badge(text: tk.tag, bg: fc.secondarySoft, fg: fc.secondary),
+                                                if (tk.recurrenceRule.isNotEmpty)
+                                                  _Badge(
+                                                    text: '↻ ${tk.recurrenceRule}',
+                                                    bg: fc.amberSoft,
+                                                    fg: fc.amber,
+                                                  ),
                                                 Directionality(
                                                   textDirection: TextDirection.ltr,
                                                   child: Text(
-                                                    '${tk.subtasks.where((s) => s.isDone).length}/${tk.subtasks.length}',
-                                                    style: TextStyle(fontFamily: 'MongezMono', fontSize: 10.5, color: fc.textMuted),
+                                                    '${tk.donePomodoros}/${tk.estPomodoros} pom',
+                                                    style: MongezTypography.mono(fc.textMuted, size: 12),
                                                   ),
                                                 ),
+                                                if (tk.timeSlot.isNotEmpty)
+                                                  Directionality(
+                                                    textDirection: TextDirection.ltr,
+                                                    child: Text(tk.timeSlot, style: MongezTypography.mono(fc.accent, size: 12)),
+                                                  ),
                                               ],
                                             ),
+                                            if (tk.subtasks.isNotEmpty) ...[
+                                              const SizedBox(height: 6),
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: ClipRRect(
+                                                      borderRadius: BorderRadius.circular(999),
+                                                      child: LinearProgressIndicator(
+                                                        value: tk.subtasks.where((s) => s.isDone).length / tk.subtasks.length,
+                                                        minHeight: 4,
+                                                        backgroundColor: fc.surface,
+                                                        color: fc.secondary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Directionality(
+                                                    textDirection: TextDirection.ltr,
+                                                    child: Text(
+                                                      '${tk.subtasks.where((s) => s.isDone).length}/${tk.subtasks.length}',
+                                                      style: MongezTypography.mono(fc.textMuted, size: 11),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
                                           ],
-                                        ],
-                                      ),
-                                    ),
-                                    TextButton(
-                                      onPressed: () {
-                                        c.setActiveTask(tk.id);
-                                        widget.onNavigateTab?.call(0);
-                                      },
-                                      child: Text(
-                                        tk.id == c.activeTaskId ? c.s.activeNow : c.s.focusOnThis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: tk.id == c.activeTaskId ? fc.accent : fc.textMuted,
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                      TextButton(
+                                        onPressed: () {
+                                          c.setActiveTask(tk.id);
+                                          widget.onNavigateTab?.call(0);
+                                        },
+                                        child: Text(
+                                          tk.id == c.activeTaskId ? c.s.activeNow : c.s.focusOnThis,
+                                          style: MongezTypography.label(
+                                            tk.id == c.activeTaskId ? fc.accent : fc.textMuted,
+                                            weight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -556,6 +598,153 @@ class _TasksScreenState extends State<TasksScreen> {
 
         final sidePanel = Column(
           children: [
+            // v4.4 Exam Countdown & Syllabus Vertical-Steps Planner (Pin 3 & 4)
+            MongezGlassCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.school_rounded, size: 19, color: fc.amber),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          c.isArabic ? 'عداد الامتحانات وخطة المنهج' : 'Exam Countdown & Syllabus',
+                          overflow: TextOverflow.ellipsis,
+                          style: MongezTypography.title(fc.textPrimary),
+                        ),
+                      ),
+                      FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        ),
+                        onPressed: _showAddExamDialog,
+                        icon: const Icon(Icons.add_rounded, size: 16),
+                        label: Text(c.isArabic ? 'امتحان' : 'Exam', style: const TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (c.examPlans.isEmpty)
+                    Text(
+                      c.isArabic
+                          ? 'ضيف ميعاد امتحانك وعدد الشباتر عشان مُنجِز يقسمهالك بومودورو يومياً.'
+                          : 'Add an exam date & chapter count to auto-generate daily Pomodoro targets.',
+                      style: MongezTypography.body(fc.textMuted),
+                    )
+                  else
+                    for (final exam in c.examPlans)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: fc.surfaceSub,
+                            borderRadius: BorderRadius.circular(fc.radiusSm),
+                            border: Border.all(
+                              color: exam.daysRemaining <= 3 ? fc.danger.withValues(alpha: 0.6) : fc.border,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  _Badge(text: exam.courseTag, bg: fc.secondarySoft, fg: fc.secondary),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      exam.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: MongezTypography.body(fc.textPrimary, weight: FontWeight.w700),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: exam.daysRemaining <= 3 ? fc.dangerSoft : fc.amberSoft,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      c.isArabic ? '${exam.daysRemaining} يوم' : '${exam.daysRemaining}d left',
+                                      style: MongezTypography.mono(
+                                        exam.daysRemaining <= 3 ? fc.danger : fc.amber,
+                                        size: 11,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              // Pin 3 Step Progress Dots + Bar
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: MongezAnimatedBar(
+                                      fraction: exam.progress,
+                                      color: fc.secondary,
+                                      height: 6,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Text(
+                                      '${exam.completedChapters}/${exam.totalChapters} ch',
+                                      style: MongezTypography.mono(fc.textMuted, size: 12),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    c.isArabic
+                                        ? 'الهدف اليومي: ${exam.dailyPomodorosNeeded(focusMinutesPerBlock: c.activeProfile.focusMinutes)} بومودورو'
+                                        : 'Daily target: ${exam.dailyPomodorosNeeded(focusMinutesPerBlock: c.activeProfile.focusMinutes)} pom/day',
+                                    style: MongezTypography.label(fc.accent, weight: FontWeight.w700),
+                                  ),
+                                  OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    onPressed: () => c.incrementExamChapter(exam.id),
+                                    child: Text(c.isArabic ? '+1 شابتر' : '+1 Ch', style: const TextStyle(fontSize: 12)),
+                                  ),
+                                  FilledButton.tonal(
+                                    style: FilledButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    onPressed: () => c.generateTodayTasksFromExam(exam),
+                                    child: Text(c.isArabic ? 'توليد مهمة اليوم' : 'Add Today\'s Step', style: const TextStyle(fontSize: 12)),
+                                  ),
+                                  IconButton(
+                                    tooltip: c.s.deleteBtn,
+                                    visualDensity: VisualDensity.compact,
+                                    iconSize: 16,
+                                    onPressed: () => c.deleteExamPlan(exam.id),
+                                    icon: Icon(Icons.close_rounded, color: fc.textMuted),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -570,8 +759,18 @@ class _TasksScreenState extends State<TasksScreen> {
                           child: Text(
                             c.s.timelineTitle,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                            style: MongezTypography.title(fc.textPrimary),
                           ),
+                        ),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: _importIcsFile,
+                          icon: const Icon(Icons.calendar_month_rounded, size: 15),
+                          label: Text(c.isArabic ? 'استيراد .ics' : 'Import .ics', style: const TextStyle(fontSize: 11.5)),
                         ),
                       ],
                     ),
@@ -707,6 +906,109 @@ class _TasksScreenState extends State<TasksScreen> {
         );
       },
     );
+  }
+
+  Future<void> _importIcsFile() async {
+    final res = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['ics'],
+    );
+    final path = res?.files.single.path;
+    if (path == null) return;
+    await widget.controller.importIcsCalendarFile(path);
+  }
+
+  Future<void> _showAddExamDialog() async {
+    final c = widget.controller;
+    final titleCtrl = TextEditingController();
+    final tagCtrl = TextEditingController(text: '#CSE');
+    final chaptersCtrl = TextEditingController(text: '6');
+    DateTime pickedDate = DateTime.now().add(const Duration(days: 10));
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => AlertDialog(
+          backgroundColor: ctx.fc.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(ctx.fc.radius),
+            side: BorderSide(color: ctx.fc.border),
+          ),
+          title: Text(
+            c.isArabic ? 'إضافة امتحان وخطة مذاكرة' : 'Add Exam Syllabus Plan',
+            style: MongezTypography.title(ctx.fc.textPrimary),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                decoration: InputDecoration(
+                  labelText: c.isArabic ? 'اسم الامتحان (مثال: Operating Systems Midterm)' : 'Exam Title',
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: tagCtrl,
+                      decoration: InputDecoration(labelText: c.isArabic ? 'المادة (#tag)' : 'Course Tag'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: chaptersCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: c.isArabic ? 'عدد الشباتر' : 'Chapters'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final d = await showDatePicker(
+                    context: ctx,
+                    initialDate: pickedDate,
+                    firstDate: DateTime.now(),
+                    lastDate: DateTime.now().add(const Duration(days: 365)),
+                  );
+                  if (d != null) setModal(() => pickedDate = d);
+                },
+                icon: const Icon(Icons.event_rounded, size: 17),
+                label: Text(
+                  '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(c.s.cancelBtn)),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: ctx.fc.accent,
+                foregroundColor: ctx.fc.accentOnColor,
+              ),
+              onPressed: () {
+                c.addExamPlan(
+                  title: titleCtrl.text,
+                  courseTag: tagCtrl.text,
+                  examDate: pickedDate,
+                  totalChapters: int.tryParse(chaptersCtrl.text) ?? 6,
+                );
+                Navigator.pop(ctx);
+              },
+              child: Text(c.s.addBtn),
+            ),
+          ],
+        ),
+      ),
+    );
+    titleCtrl.dispose();
+    tagCtrl.dispose();
+    chaptersCtrl.dispose();
   }
 
   void _submitTask() {

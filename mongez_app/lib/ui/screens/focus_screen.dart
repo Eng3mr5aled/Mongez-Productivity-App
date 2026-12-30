@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/design_tokens.dart';
 import '../../data/models/models.dart';
 import '../../state/app_controller.dart';
 import '../widgets/alarm_and_audio_sheets.dart';
 import '../widgets/aura_focus_views.dart';
 import '../widgets/focus_ring.dart';
+import '../widgets/mongez_primitives.dart';
 
 /// Flagship Focus Studio screen:
 /// - Zero-lag: listens ONLY to timerNotifier for 1-second dial ticks!
@@ -21,6 +23,7 @@ class FocusScreen extends StatefulWidget {
 
 class _FocusScreenState extends State<FocusScreen> {
   final _parkingCtrl = TextEditingController();
+  bool _wellnessNudgeDismissed = false;
 
   @override
   void dispose() {
@@ -305,6 +308,39 @@ class _FocusScreenState extends State<FocusScreen> {
             pulseStrip,
             const SizedBox(height: 12),
 
+            // Pin 6 Inspired On-Device Gentle Wellness / Burnout Break Nudge
+            if (c.needsWellnessBreak && !_wellnessNudgeDismissed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: MongezGlassCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                    borderColor: fc.secondary.withValues(alpha: 0.55),
+                    child: Row(
+                      children: [
+                        Icon(Icons.self_improvement_rounded, color: fc.secondary, size: 22),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            c.isArabic
+                                ? 'أنجزت +3 ساعات تركيز متواصلة ✨ خد استراحة 10 دقائق واشرب مية!'
+                                : '3h+ deep work logged recently ✨ Take a 10m stretch & hydrate!',
+                            style: MongezTypography.body(fc.textPrimary),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: c.s.cancelBtn,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => setState(() => _wellnessNudgeDismissed = true),
+                          icon: Icon(Icons.close_rounded, size: 17, color: fc.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
             // Preset Duration Bar + Interactive Clock Face Switcher
             Wrap(
               alignment: WrapAlignment.center,
@@ -413,9 +449,48 @@ class _FocusScreenState extends State<FocusScreen> {
 
                 return Column(
                   children: [
+                    // 600ms Smooth Animated Break Card Slide-In when in Break phase!
                     AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 280),
-                      switchInCurve: Curves.easeOutCubic,
+                      duration: MongezMotion.resolve(context, MongezMotion.celebration),
+                      switchInCurve: MongezMotion.spring,
+                      transitionBuilder: (child, anim) => SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, -0.25),
+                          end: Offset.zero,
+                        ).animate(anim),
+                        child: FadeTransition(opacity: anim, child: child),
+                      ),
+                      child: isBreak
+                          ? Padding(
+                              key: const ValueKey('break_banner'),
+                              padding: const EdgeInsets.only(bottom: 14),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 460),
+                                child: MongezGlassCard(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  borderColor: fc.secondary.withValues(alpha: 0.6),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.coffee_rounded, color: fc.secondary, size: 20),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          c.isArabic
+                                              ? 'وقت البريك! ريّح عينيك من الشاشة واستعد للجولة الجاية'
+                                              : 'Break time! Step away from the screen & recharge',
+                                          style: MongezTypography.body(fc.secondary, weight: FontWeight.w700),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(key: ValueKey('no_break')),
+                    ),
+                    AnimatedSwitcher(
+                      duration: MongezMotion.resolve(context, MongezMotion.medium),
+                      switchInCurve: MongezMotion.standard,
                       child: clockWidget,
                     ),
                     const SizedBox(height: 18),
@@ -531,12 +606,13 @@ class _FocusScreenState extends State<FocusScreen> {
                                     tick.isRunning ? c.pauseFocus() : c.startOrResumeFocus();
                                   }
                                 },
-                                icon: Icon(
-                                  tick.isInOvertime
-                                      ? Icons.check_circle_rounded
-                                      : (tick.isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                                  size: 22,
-                                ),
+                                icon: tick.isInOvertime
+                                    ? const Icon(Icons.check_circle_rounded, size: 22)
+                                    : MongezPlayPauseMorph(
+                                        isPlaying: tick.isRunning,
+                                        color: fc.accentOnColor,
+                                        size: 22,
+                                      ),
                                 label: Text(
                                   tick.isInOvertime
                                       ? c.s.finishAndBreak

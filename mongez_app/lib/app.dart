@@ -6,14 +6,40 @@ import 'ui/shell/adaptive_shell.dart';
 
 /// Root widget listens ONLY to appearanceNotifier (lang, theme, visualStyle, init),
 /// never rebuilding MaterialApp on 1-second timer ticks or list updates!
-class MongezApp extends StatelessWidget {
+/// Also hooks [WidgetsBindingObserver] so the Wall-Clock Timer (v4.2) reconciles
+/// with 0 seconds of drift the instant the device wakes from sleep/Doze.
+class MongezApp extends StatefulWidget {
   const MongezApp({super.key, required this.controller});
   final AppController controller;
 
   @override
+  State<MongezApp> createState() => _MongezAppState();
+}
+
+class _MongezAppState extends State<MongezApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.controller.reconcileTimerOnResume();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<AppearanceState>(
-      valueListenable: controller.appearanceNotifier,
+      valueListenable: widget.controller.appearanceNotifier,
       builder: (context, ap, _) {
         final isAr = ap.langCode == 'ar';
         return MaterialApp(
@@ -48,6 +74,7 @@ class MongezApp extends StatelessWidget {
             return MediaQuery(
               data: mq.copyWith(
                 textScaler: TextScaler.linear(ap.textScale),
+                disableAnimations: mq.disableAnimations || ap.reduceMotion,
               ),
               child: Directionality(
                 textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
@@ -56,7 +83,7 @@ class MongezApp extends StatelessWidget {
             );
           },
           home: ap.initialized
-              ? AdaptiveShell(controller: controller)
+              ? AdaptiveShell(controller: widget.controller)
               : const Scaffold(
                   body: Center(child: CircularProgressIndicator()),
                 ),

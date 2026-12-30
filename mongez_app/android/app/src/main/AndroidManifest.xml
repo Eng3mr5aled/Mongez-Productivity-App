@@ -165,6 +165,32 @@
                 android:resource="@xml/widget_streak_shield_info" />
         </receiver>
 
+        <!-- Home Screen Widget #5 (v5.0): Exam Countdown & Syllabus Steps -->
+        <receiver
+            android:name=".MongezExamCountdownWidgetProvider"
+            android:label="مُنجِز — عدّاد الامتحان"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_exam_info" />
+        </receiver>
+
+        <!-- Home Screen Widget #6 (v5.0): Focus + Rain/DND Quick Control Bar -->
+        <receiver
+            android:name=".MongezQuickControlWidgetProvider"
+            android:label="مُنجِز — شريط التحكم السريع"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_bar_info" />
+        </receiver>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
