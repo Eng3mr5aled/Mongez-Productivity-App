@@ -141,7 +141,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "updateLiveDrop" -> {
                         val active = call.argument<Boolean>("active") ?: false
-                        val style = call.argument<String>("style") ?: "liquidDroplet"
+                        val style = call.argument<String>("style") ?: "bottomDome"
                         val title = call.argument<String>("title") ?: "Deep Focus"
                         val task = call.argument<String>("task") ?: ""
                         val endEpochMs = (call.argument<Number>("endEpochMs") ?: 0L).toLong()

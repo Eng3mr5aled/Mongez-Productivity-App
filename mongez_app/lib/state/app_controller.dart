@@ -170,7 +170,7 @@ class AppController extends ChangeNotifier {
   AppVisualStyle visualStyle = AppVisualStyle.obsidian;
   ClockFaceStyle clockFaceStyle = ClockFaceStyle.auraBento;
   bool liveDropEnabled = true;
-  LiveDropStyle liveDropStyle = LiveDropStyle.liquidDroplet;
+  LiveDropStyle liveDropStyle = LiveDropStyle.bottomDome;
   bool flowOvertimeEnabled = false;
   int overtimeSeconds = 0;
   AccentColorPreset accentPreset = AccentColorPreset.styleDefault;
@@ -332,8 +332,8 @@ class AppController extends ChangeNotifier {
     );
     liveDropEnabled = (settings['live_drop_enabled'] ?? '1') == '1';
     liveDropStyle = LiveDropStyle.values.firstWhere(
-      (d) => d.name == (settings['live_drop_style'] ?? 'liquidDroplet'),
-      orElse: () => LiveDropStyle.liquidDroplet,
+      (d) => d.name == (settings['live_drop_style'] ?? 'bottomDome'),
+      orElse: () => LiveDropStyle.bottomDome,
     );
     flowOvertimeEnabled = (settings['flow_overtime_enabled'] ?? '0') == '1';
     accentPreset = AccentColorPreset.values.firstWhere(

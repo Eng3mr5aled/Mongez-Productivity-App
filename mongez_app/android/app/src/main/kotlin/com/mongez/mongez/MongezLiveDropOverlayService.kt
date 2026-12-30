@@ -51,7 +51,7 @@ class MongezLiveDropOverlayService : Service() {
     private var expandedPanel: LinearLayout? = null
     private var pauseBtnView: TextView? = null
 
-    private var styleName: String = "liquidDroplet"
+    private var styleName: String = "bottomDome"
     private var titleText: String = "Deep Focus"
     private var taskText: String = ""
     private var endEpochMs: Long = 0L
@@ -81,7 +81,7 @@ class MongezLiveDropOverlayService : Service() {
             return START_NOT_STICKY
         }
 
-        val newStyle = intent.getStringExtra(EXTRA_STYLE) ?: "liquidDroplet"
+        val newStyle = intent.getStringExtra(EXTRA_STYLE) ?: "bottomDome"
         val styleChanged = newStyle != styleName
         styleName = newStyle
         titleText = intent.getStringExtra(EXTRA_TITLE) ?: "مُنجِز"
@@ -123,12 +123,16 @@ class MongezLiveDropOverlayService : Service() {
                     cornerRadius = if (expanded) dp(26).toFloat() else dp(999).toFloat()
                 }
                 "bottomDome" -> {
-                    colors = intArrayOf(Color.parseColor("#E614233C"), Color.parseColor("#E61C1538"))
-                    setStroke(dp(2), Color.parseColor("#CC4FC3F7"))
+                    colors = intArrayOf(
+                        Color.parseColor("#EB173B66"),
+                        Color.parseColor("#EB2A2469"),
+                        Color.parseColor("#F0121024")
+                    )
+                    setStroke(dp(2), Color.parseColor("#E667E8F9"))
                     cornerRadii = if (expanded) {
-                        floatArrayOf(dp(28).toFloat(), dp(28).toFloat(), dp(28).toFloat(), dp(28).toFloat(), dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat())
+                        floatArrayOf(dp(34).toFloat(), dp(34).toFloat(), dp(34).toFloat(), dp(34).toFloat(), dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat())
                     } else {
-                        floatArrayOf(dp(44).toFloat(), dp(44).toFloat(), dp(44).toFloat(), dp(44).toFloat(), dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat())
+                        floatArrayOf(dp(56).toFloat(), dp(56).toFloat(), dp(56).toFloat(), dp(56).toFloat(), dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat())
                     }
                 }
                 else -> { // liquidDroplet (Pin 2 refractive translucent glass!)
@@ -179,8 +183,13 @@ class MongezLiveDropOverlayService : Service() {
         }
 
         val pulseDot = TextView(this).apply {
-            text = if (styleName == "liquidDroplet") "💧" else "⚡"
-            textSize = 13f
+            text = when (styleName) {
+                "bottomDome" -> "✦"
+                "liquidDroplet" -> "💧"
+                else -> "⚡"
+            }
+            setTextColor(Color.parseColor("#67E8F9"))
+            textSize = 13.5f
             setPadding(0, 0, dp(7), 0)
         }
 
