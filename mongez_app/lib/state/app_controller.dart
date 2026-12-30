@@ -26,6 +26,7 @@ class TimerTickState {
     required this.isRunning,
     required this.phase,
     required this.isAlarmRinging,
+    this.overtimeSeconds = 0,
     this.alarmHeadline = '',
     this.alarmDetail = '',
   });
@@ -35,11 +36,17 @@ class TimerTickState {
   final bool isRunning;
   final FocusPhase phase;
   final bool isAlarmRinging;
+  final int overtimeSeconds;
   final String alarmHeadline;
   final String alarmDetail;
 
-  double get progress =>
-      totalSeconds <= 0 ? 0.0 : ((totalSeconds - secondsLeft) / totalSeconds).clamp(0.0, 1.0);
+  bool get isInOvertime => overtimeSeconds > 0;
+
+  double get progress => isInOvertime
+      ? 1.0
+      : (totalSeconds <= 0
+          ? 0.0
+          : ((totalSeconds - secondsLeft) / totalSeconds).clamp(0.0, 1.0));
 }
 
 /// Isolated appearance state so MaterialApp ONLY rebuilds when Theme/Style/Language changes.
@@ -145,7 +152,7 @@ class AppController extends ChangeNotifier {
     const AppearanceState(
       langCode: 'ar',
       themeMode: ThemeMode.dark,
-      visualStyle: AppVisualStyle.warmZen,
+      visualStyle: AppVisualStyle.obsidian,
       accentPreset: AccentColorPreset.styleDefault,
       cornerStyle: null,
       textScale: 1.0,
@@ -160,7 +167,12 @@ class AppController extends ChangeNotifier {
   // Appearance & Identity
   String langCode = 'ar';
   ThemeMode themeMode = ThemeMode.dark;
-  AppVisualStyle visualStyle = AppVisualStyle.warmZen;
+  AppVisualStyle visualStyle = AppVisualStyle.obsidian;
+  ClockFaceStyle clockFaceStyle = ClockFaceStyle.auraBento;
+  bool liveDropEnabled = true;
+  LiveDropStyle liveDropStyle = LiveDropStyle.liquidDroplet;
+  bool flowOvertimeEnabled = false;
+  int overtimeSeconds = 0;
   AccentColorPreset accentPreset = AccentColorPreset.styleDefault;
   CornerStyle? cornerStyle;
   double textScale = 1.0;
@@ -187,6 +199,7 @@ class AppController extends ChangeNotifier {
   List<StudyNoteItem> studyNotes = [];
   List<StudyAlarmItem> studyAlarms = [];
   List<String> waVipChats = ['ماما', 'بابا', 'Mom', 'Dad'];
+  List<String> recentWaChats = [];
   List<WhatsAppVipMessage> waMessages = [];
 
   // Pomodoro Alarm & Audio Settings
@@ -281,6 +294,7 @@ class AppController extends ChangeNotifier {
       isRunning: isTimerRunning,
       phase: focusPhase,
       isAlarmRinging: isAlarmRinging,
+      overtimeSeconds: overtimeSeconds,
       alarmHeadline: alarmHeadline,
       alarmDetail: alarmDetail,
     );
@@ -309,9 +323,19 @@ class AppController extends ChangeNotifier {
         ? ThemeMode.light
         : ThemeMode.dark;
     visualStyle = AppVisualStyle.values.firstWhere(
-      (s) => s.name == (settings['visual_style'] ?? 'warmZen'),
-      orElse: () => AppVisualStyle.warmZen,
+      (s) => s.name == (settings['visual_style'] ?? 'obsidian'),
+      orElse: () => AppVisualStyle.obsidian,
     );
+    clockFaceStyle = ClockFaceStyle.values.firstWhere(
+      (c) => c.name == (settings['clock_face_style'] ?? 'auraBento'),
+      orElse: () => ClockFaceStyle.auraBento,
+    );
+    liveDropEnabled = (settings['live_drop_enabled'] ?? '1') == '1';
+    liveDropStyle = LiveDropStyle.values.firstWhere(
+      (d) => d.name == (settings['live_drop_style'] ?? 'liquidDroplet'),
+      orElse: () => LiveDropStyle.liquidDroplet,
+    );
+    flowOvertimeEnabled = (settings['flow_overtime_enabled'] ?? '0') == '1';
     accentPreset = AccentColorPreset.values.firstWhere(
       (a) => a.name == (settings['accent_preset'] ?? 'styleDefault'),
       orElse: () => AccentColorPreset.styleDefault,
@@ -414,6 +438,7 @@ class AppController extends ChangeNotifier {
     await refreshAndroidStatus();
     await _drainMissedQuarantined();
     await _drainPendingWaMessages();
+    await refreshRecentWaChats();
     await _drainPendingSharedNotes();
     await _pushRulesToAndroidNative();
     await _syncHomeWidgets();
@@ -530,6 +555,36 @@ class AppController extends ChangeNotifier {
     _syncAppearanceNotifier();
     notifyListeners();
     unawaited(db.setSetting('ambient_enabled', enabled ? '1' : '0'));
+  }
+
+  Future<void> setClockFaceStyle(ClockFaceStyle style) async {
+    clockFaceStyle = style;
+    notifyListeners();
+    unawaited(db.setSetting('clock_face_style', style.name));
+  }
+
+  Future<void> setLiveDropEnabled(bool enabled) async {
+    liveDropEnabled = enabled;
+    notifyListeners();
+    unawaited(db.setSetting('live_drop_enabled', enabled ? '1' : '0'));
+    if (androidBridge.isSupported) {
+      unawaited(_pushLiveDropOverlay(active: enabled && isTimerRunning));
+    }
+  }
+
+  Future<void> setLiveDropStyle(LiveDropStyle style) async {
+    liveDropStyle = style;
+    notifyListeners();
+    unawaited(db.setSetting('live_drop_style', style.name));
+    if (androidBridge.isSupported && liveDropEnabled && isTimerRunning) {
+      unawaited(_pushLiveDropOverlay(active: true));
+    }
+  }
+
+  Future<void> setFlowOvertimeEnabled(bool enabled) async {
+    flowOvertimeEnabled = enabled;
+    notifyListeners();
+    unawaited(db.setSetting('flow_overtime_enabled', enabled ? '1' : '0'));
   }
 
   Future<void> setLocalDeviceIdentity({
@@ -811,6 +866,33 @@ class AppController extends ChangeNotifier {
     );
   }
 
+  Future<void> _pushLiveDropOverlay({required bool active}) async {
+    if (!androidBridge.isSupported) return;
+    if (!active || !liveDropEnabled) {
+      await androidBridge.updateLiveDrop(
+        active: false,
+        style: liveDropStyle.name,
+        title: '',
+        task: '',
+      );
+      return;
+    }
+    final endEpochMs = isTimerRunning
+        ? DateTime.now().millisecondsSinceEpoch + (secondsLeft * 1000)
+        : 0;
+    final phaseTitle = focusPhase == FocusPhase.focus ? s.deepFocusLabel : s.breakLabel;
+    await androidBridge.updateLiveDrop(
+      active: true,
+      style: liveDropStyle.name,
+      title: phaseTitle,
+      task: activeTask?.title ?? s.appTagline,
+      endEpochMs: endEpochMs,
+      secondsLeft: secondsLeft,
+      totalSeconds: totalSeconds,
+      isRunning: isTimerRunning,
+    );
+  }
+
   Future<void> _syncHomeWidgets() async {
     if (!androidBridge.isSupported) return;
     final openTasks = tasks
@@ -822,13 +904,29 @@ class AppController extends ChangeNotifier {
     final phaseLabel = focusPhase == FocusPhase.focus
         ? (isTimerRunning ? s.deepFocusLabel : s.readyLabel)
         : s.breakLabel;
+    final progressPct = (timerNotifier.value.progress * 100).round();
+    final latestVip = waMessages.isNotEmpty
+        ? '💬 ${waMessages.first.chatName}: ${waMessages.first.body}'
+        : (isArabic ? '💬 واتساب VIP · جاهز لرسائلك المهمة' : '💬 WhatsApp VIP · Ready');
+    final heat = heatmap84Days;
+    int weekMask = 0;
+    for (int i = 0; i < 7; i++) {
+      if (heat[heat.length - 7 + i] > 0) weekMask |= (1 << i);
+    }
     await androidBridge.updateHomeWidgets(
-      timerText: formatTime(secondsLeft),
+      timerText: overtimeSeconds > 0 ? '+${formatTime(overtimeSeconds)}' : formatTime(secondsLeft),
       phaseLabel: phaseLabel,
       activeTask: activeTask?.title ?? s.appTagline,
       tasks: openTasks,
       doneCount: doneCount,
       totalCount: tasks.length,
+      isRunning: isTimerRunning,
+      progressPct: progressPct,
+      streakDays: currentStreakDays,
+      deepMinutes: todayDeepMinutes,
+      mutedCount: mutedAppsCount,
+      latestVip: latestVip,
+      weekMask: weekMask,
     );
   }
 
@@ -857,6 +955,7 @@ class AppController extends ChangeNotifier {
 
     if (androidBridge.isSupported) {
       unawaited(_pushForegroundNotification(active: true));
+      unawaited(_pushLiveDropOverlay(active: true));
       unawaited(_syncHomeWidgets());
     }
 
@@ -875,6 +974,7 @@ class AppController extends ChangeNotifier {
     if (androidBridge.isSupported) {
       unawaited(_pushRulesToAndroidNative());
       unawaited(_pushForegroundNotification(active: true));
+      unawaited(_pushLiveDropOverlay(active: true));
       unawaited(_syncHomeWidgets());
     }
     if (broadcast) _broadcastTimerState();
@@ -887,7 +987,10 @@ class AppController extends ChangeNotifier {
     totalSeconds += 5 * 60;
     _syncTimerNotifier();
     if (androidBridge.isSupported) {
-      if (isTimerRunning) unawaited(_pushForegroundNotification(active: true));
+      if (isTimerRunning) {
+        unawaited(_pushForegroundNotification(active: true));
+        unawaited(_pushLiveDropOverlay(active: true));
+      }
       unawaited(_syncHomeWidgets());
     }
     if (broadcast) _broadcastTimerState();
@@ -900,7 +1003,9 @@ class AppController extends ChangeNotifier {
   }) async {
     _tickTimer?.cancel();
     final wasFocus = focusPhase == FocusPhase.focus;
-    final elapsed = (totalSeconds - secondsLeft).clamp(0, totalSeconds);
+    final wasCompleted = completed || overtimeSeconds > 0;
+    final elapsed = (totalSeconds - secondsLeft).clamp(0, totalSeconds) + overtimeSeconds;
+    overtimeSeconds = 0;
 
     if (wasFocus && _sessionStartedAt != null && elapsed >= 60) {
       final task = activeTask;
@@ -912,7 +1017,7 @@ class AppController extends ChangeNotifier {
         profileId: activeProfileId,
         plannedSeconds: totalSeconds,
         elapsedSeconds: elapsed,
-        completed: completed,
+        completed: wasCompleted,
         distractionsBlocked: _sessionDistractions,
         pickupAttempts: _sessionPickups,
         interruptionReason: interruptionReason,
@@ -922,7 +1027,7 @@ class AppController extends ChangeNotifier {
       sessions = [rec, ...sessions];
       unawaited(db.insertFocusSession(rec));
 
-      if (completed && task != null) {
+      if (wasCompleted && task != null) {
         unawaited(updateTask(task.copyWith(donePomodoros: task.donePomodoros + 1)));
       }
       if (broadcast) {
@@ -936,7 +1041,7 @@ class AppController extends ChangeNotifier {
     _sessionPickups = 0;
     isPhoneVaultOpen = false;
 
-    if (completed && wasFocus) {
+    if (wasCompleted && wasFocus) {
       completedCycles++;
       final isLong = completedCycles % activeProfile.cyclesBeforeLongBreak == 0;
       focusPhase = isLong ? FocusPhase.longBreak : FocusPhase.shortBreak;
@@ -993,11 +1098,13 @@ class AppController extends ChangeNotifier {
       }
       if (isTimerRunning) {
         unawaited(_pushForegroundNotification(active: true));
+        unawaited(_pushLiveDropOverlay(active: true));
       } else {
         if (dndDuringFocus) {
           unawaited(androidBridge.setDndEnabled(false));
         }
         unawaited(_pushForegroundNotification(active: false));
+        unawaited(_pushLiveDropOverlay(active: false));
       }
       unawaited(_syncHomeWidgets());
     }
@@ -1013,7 +1120,6 @@ class AppController extends ChangeNotifier {
       if (!isTimerRunning) return;
       if (secondsLeft > 0) {
         secondsLeft--;
-        // ONLY update timerNotifier! Never rebuild the whole app tree every second!
         _syncTimerNotifier();
         if (androidBridge.isSupported && secondsLeft % 30 == 0) {
           unawaited(_pushForegroundNotification(active: true));
@@ -1021,6 +1127,13 @@ class AppController extends ChangeNotifier {
         if (androidBridge.isSupported && secondsLeft % 60 == 0) {
           unawaited(_syncHomeWidgets());
         }
+      } else if (focusPhase == FocusPhase.focus && flowOvertimeEnabled) {
+        if (overtimeSeconds == 0) {
+          unawaited(soundService.playCompletionChime());
+          showBanner(isArabic ? 'دخلت وضع الانغماس (Flow Overtime) ✨ كمّل براحتك!' : 'Flow State Overtime active ✨ Extra deep work is being logged!');
+        }
+        overtimeSeconds++;
+        _syncTimerNotifier();
       } else {
         await endFocusSession(completed: true);
       }
@@ -1406,6 +1519,21 @@ class AppController extends ChangeNotifier {
   }
 
   // ---------- VIP WhatsApp Chats (Read & Reply Inside Mongez) ----------
+  Future<void> refreshRecentWaChats() async {
+    if (!androidBridge.isSupported) return;
+    recentWaChats = await androidBridge.getRecentWaChats();
+    notifyListeners();
+  }
+
+  Future<String?> pickContactAndAddWaVip() async {
+    final name = await androidBridge.pickContactName();
+    if (name != null && name.isNotEmpty) {
+      await addWaVipChat(name);
+      showBanner(isArabic ? 'تم إضافة "$name" لمحادثات واتساب VIP ✓' : 'Added "$name" to WhatsApp VIP ✓');
+    }
+    return name;
+  }
+
   Future<void> addWaVipChat(String name, {bool broadcast = true}) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
@@ -1497,6 +1625,22 @@ class AppController extends ChangeNotifier {
         break;
       case 'stop':
         unawaited(endFocusSession(completed: false));
+        break;
+      case 'extend_5':
+        unawaited(extendFiveMinutes());
+        break;
+      case 'toggle_timer':
+        if (isTimerRunning) {
+          unawaited(pauseFocus());
+        } else {
+          unawaited(startOrResumeFocus());
+        }
+        break;
+      case 'complete_top_task':
+        final open = tasks.where((t) => !t.isCompleted).toList();
+        if (open.isNotEmpty) {
+          unawaited(toggleTaskCompleted(open.first.id));
+        }
         break;
     }
   }
@@ -2181,6 +2325,30 @@ class AppController extends ChangeNotifier {
     for (final s in sessions) {
       final tag = s.tag.isEmpty ? '#Focus' : s.tag;
       map[tag] = (map[tag] ?? 0) + (s.elapsedSeconds ~/ 60);
+    }
+    return map;
+  }
+
+  /// Real Peak-Hours Analytics grouping completed deep-work minutes by time of day.
+  Map<String, int> get focusMinutesByPeriod {
+    final map = <String, int>{
+      'morning': 0,   // 06:00 - 11:59
+      'afternoon': 0, // 12:00 - 17:59
+      'evening': 0,   // 18:00 - 23:59
+      'night': 0,     // 00:00 - 05:59
+    };
+    for (final s in sessions) {
+      final h = s.startedAt.hour;
+      final mins = s.elapsedSeconds ~/ 60;
+      if (h >= 6 && h < 12) {
+        map['morning'] = map['morning']! + mins;
+      } else if (h >= 12 && h < 18) {
+        map['afternoon'] = map['afternoon']! + mins;
+      } else if (h >= 18) {
+        map['evening'] = map['evening']! + mins;
+      } else {
+        map['night'] = map['night']! + mins;
+      }
     }
     return map;
   }

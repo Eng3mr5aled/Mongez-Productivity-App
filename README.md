@@ -1,70 +1,86 @@
 <div align="center">
 
-# ⚡ مُنجِز — Mongez
+# ⚡ مُنجِز — Mongez `v4.0`
 
-**Multi-Device Engineering Productivity, Deep Focus, Social Media App Locker & Remote Android Phone Control**
+**Multi-Device Engineering Productivity, Aura Liquid Glass Focus Studio, Floating Samsung Live Drop, Shaped Android Widgets & Encrypted LAN Phone Control**
 
-[![Flutter](https://img.shields.io/badge/Flutter-3.50+-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![Android](https://img.shields.io/badge/Android-API%2026%E2%80%9336-3DDC84?logo=android&logoColor=white)](#build--install)
-[![Windows 11](https://img.shields.io/badge/Windows%2011-x64-0078D6?logo=windows&logoColor=white)](#build--install)
-[![SQLite](https://img.shields.io/badge/Storage-Real%20SQLite%20WAL-003B57?logo=sqlite&logoColor=white)](#architecture)
-[![Languages](https://img.shields.io/badge/Languages-Egyptian%20Arabic%20RTL%20%7C%20English-E8824A)](#features)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/Release-v4.0.0-7C5CFF?style=flat-square)](https://github.com/Eng3mr5aled/Mongez-Productivity-App/releases/tag/v4.0.0)
+[![Flutter](https://img.shields.io/badge/Flutter-3.50+-02569B?logo=flutter&logoColor=white&style=flat-square)](https://flutter.dev)
+[![Android](https://img.shields.io/badge/Android-API%2026%E2%80%9336%20(One%20UI%207)-3DDC84?logo=android&logoColor=white&style=flat-square)](#build--install)
+[![Windows 11](https://img.shields.io/badge/Windows%2011-x64-0078D6?logo=windows&logoColor=white&style=flat-square)](#build--install)
+[![Encryption](https://img.shields.io/badge/LAN%20Sync-AES--256--GCM-4FC3F7?style=flat-square)](#architecture--security)
+[![SQLite](https://img.shields.io/badge/Storage-ACID%20SQLite%20WAL-003B57?logo=sqlite&logoColor=white&style=flat-square)](#architecture--security)
+[![Languages](https://img.shields.io/badge/Languages-Egyptian%20Arabic%20RTL%20%7C%20English-E8824A?style=flat-square)](#features)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 
-*Keep your phone away, silence distractions, read VIP WhatsApp messages without opening WhatsApp, draw live on your Samsung Tab, and sync everything privately over local Wi-Fi.*
+*Keep your phone away, silence distractions, float a liquid-glass Pomodoro timer over any Samsung app, read & reply to VIP WhatsApp chats inside Mongez, draw live with S-Pen on Samsung Tab, and sync everything with AES-256-GCM encryption over private Wi-Fi.*
 
 </div>
 
 ---
 
-## ✨ Key Features
+## ✨ What's New in `v4.0.0`
 
-### 🔒 Real Android Phone Control & Social Media App Locker
-- **Instant Social Media Redirect**: Opening any locked social app (Instagram, TikTok, Facebook, X, YouTube, etc.) during Deep Focus immediately redirects straight back to **Mongez's Deep Focus Vault** (`UsageStatsManager` + `SYSTEM_ALERT_WINDOW`).
-- **Per-App Notification Quarantine (`صندوق الانتظار`)**: Native Android `NotificationListenerService` silences and quarantines noisy apps cleanly while letting VIP contacts/keywords (e.g., `ماما`, `بابا`, `OTP`) bypass automatically.
-- **Remote Control from Windows 11 & Samsung Tab**: Toggle phone Do-Not-Disturb (DND), mute/unmute apps, and inspect quarantined alerts directly from your laptop.
+### 💧 Samsung Screen "Liquid Live Drop" Floating Timer Capsule
+- Drops smoothly onto your Samsung screen over **any app** (`WindowManager` + `SYSTEM_ALERT_WINDOW`) with spring physics whenever a Pomodoro starts.
+- **3 Selectable Live Drop Shapes** in Settings:
+  - **Liquid-Glass Droplet** — translucent frosted capsule with iridescent cyan/violet rim glow.
+  - **Aura Obsidian Pill** — sleek dark capsule hugging the punch-hole camera cutout.
+  - **Rising Iridescent Dome** — soft cyan-indigo dome peeking cleanly at the bottom edge.
+- **Draggable & Interactive**: Tap to morph-expand into **Pause / Resume**, **+5m**, **Open Mongez**, and **Hide** controls right over any app.
 
-### 💬 VIP WhatsApp Chats Inside Mongez (No Distractions)
-- Add specific important WhatsApp contacts or groups (`واتساب VIP`) so their messages stream cleanly inside Mongez without ever opening WhatsApp.
-- **Direct Inline Reply**: Reply directly from Mongez using Android's `RemoteInput` notification actions — and sync VIP threads to your **Windows 11 Laptop / Samsung Tab** over private LAN!
+### 📱 4 Shaped Interactive Android Home Screen Widgets
+1. **Aura Focus Pill Capsule (`4×1`)**: Stadium-shaped glass pill with a Canvas-rendered gradient progress ring and a **working Play/Pause Orb button right on the Home Screen**.
+2. **Aura Asymmetric 1+2 Bento Dashboard (`4×2`)**: Electric-violet Daily Score circular gauge tile + dark-glass priority task list with a **1-tap Complete Top Task** button.
+3. **Liquid-Glass Focus Droplet (`2×2`)**: Circular translucent glass orb with prismatic rim and tap-to-toggle timer.
+4. **Aura Streak & VIP Shield Squircle (`4×2`)**: Live 🔥 Streak counter, Today's Deep Work minutes, glowing **7-day activity dots**, locked app count, and latest **VIP WhatsApp** message preview.
 
-### ⏱️ Engineering Pomodoro, Live Samsung Status-Bar Timer & Alarms
-- **Interactive Tactile Focus Dial & Live Mini-Timer Pill**: Tap the Focus dial directly to Play/Pause with haptic spring feedback, monitor live daily metrics from the top efficiency HUD strip, and control a running session from ANY tab via the live top-bar timer pill.
-- **Android 15 (`specialUse`) Live Chronometer**: Real ticking countdown (`setUsesChronometer` + `setChronometerCountDown`) + progress bar + interactive **Pause / Resume / Stop** buttons directly in Samsung One UI's status bar with zero 6-hour `dataSync` timeout.
-- **Boot-Persistent Exact Study Alarms**: Offline synthesized alarm tones (`Zen Bell`, `Classic Alarm`, `Digital Pulse`, plus `Phone System Alarm` that breaks silent mode) AND Android `AlarmManager` exact daily alarms restored automatically after reboot via `MongezBootReceiver`, plus 1-tap Exact Alarm & Samsung Unrestricted Battery checks.
-- **Auto-Cycle + Rain Soundscapes + Spotify**: Automatic Focus ↔ Break transitions, 100% offline procedural **Rain / Brown Noise / Deep Drone** audio, and **Spotify Study Playlists** with auto-launch & OS media play/pause.
+### 🎨 Aura Liquid Glass UI + 3 Switchable Appearance Styles (Phone · Tab · Laptop)
+- **3 Adaptive Device Layouts**:
+  - **Android Phone**: Floating capsule bottom dock with an **Elevated Central Glowing Focus Orb**.
+  - **Samsung Galaxy Tab**: Compact floating glass side rail with top live Focus Orb maximizing workspace & S-Pen canvas.
+  - **Windows 11 Laptop**: Full Command Cockpit Sidebar, `Ctrl+K` Command Palette, and Always-on-Top Mini HUD.
+- **3 Switchable Appearance Styles** (Dark & Light modes + 6 custom Accent Colors + Corner Roundness + Text Size slider + Ambient Backdrop toggle):
+  1. **Aura Liquid Glass** (*Obsidian Violet Dark* & *Wabi Warm Blush-Alabaster Light*)
+  2. **Warm Zen Studio** (*Espresso Terracotta Dark* & *Warm Parchment Light*)
+  3. **Tactile Kinetic** (*Hardware Dot-Matrix & Bold Mechanical Dial*)
+- **3 Interactive Focus Clock Faces** (1-tap switchable right on the Focus screen):
+  - **Aura 1+2 Bento Hero** (tall gradient timer card with live pulse wave + Arc Progress Gauge + Shield CTA)
+  - **Liquid Aura Glow Ring** (tap-to-play/pause tactile spring ring)
+  - **3D Mechanical Flip Clock** (animated split-flap tiles for desk & tablet setups)
+- **Rising Iridescent Convex Dome** inside the Deep Focus Phone Vault.
 
-### 📱 Android Home Screen Widgets
-- **Pomodoro Widget (`MongezPomodoroWidgetProvider`)**: Live countdown readout, active phase pill, current task, and 1-tap jump into Focus.
-- **Today's Tasks Widget (`MongezTasksWidgetProvider`)**: Live progress counter (`done / total`) and top priority tasks pinned right on your Android / Samsung Tab home screen.
+### 💬 VIP WhatsApp Chats Inside Mongez + 1-Tap Native Contact & Chat Pickers
+- **1-Tap Phone Contacts Picker**: Opens Android's native Contacts picker (zero runtime contacts permission required!) to add VIP people with exact notification spelling.
+- **Auto-Discovered Recent WhatsApp Chats & Groups**: Automatically lists incoming WhatsApp groups & individual chats so you pick groups like `CSE Fall 2026` in 1 tap without typing.
+- **Read & Direct Reply Inside Mongez**: Reply via Android `RemoteInput` without opening WhatsApp — and sync VIP messages to your Windows 11 Laptop / Samsung Tab over encrypted LAN!
 
-### ✍️ Samsung Notes Bridge & Live S-Pen Canvas
-- **Share from Samsung Notes → مُنجِز**: Share PDFs, images, or text from Samsung Notes on your Galaxy Tab and watch them sync automatically to your Windows 11 laptop.
-- **Auto-Watch Export Folder**: Automatically imports new exports from your Samsung Notes folder.
-- **Live S-Pen Canvas (`سبورة S-Pen الحية`)**: Draw equations or diagrams with S-Pen on your tablet and see strokes stream live onto Windows 11.
-
-### 🎨 Full Appearance Studio + Bilingual RTL/LTR
-- **3 Flagship Visual Styles**: *Warm Zen Studio* (default), *Obsidian Precision* (OLED), and *Hardware Tactile* (Nothing OS dot-matrix & mechanical dial).
-- **Deep Customization**: 6 Accent Color overrides, Corner Roundness (`Sharp` / `Balanced` / `Soft`), UI Text Size Slider (`90%–115%`), Ambient Backdrop toggle, Dark & Light modes, and native **Egyptian Arabic (العامية المصرية · RTL)** & **English (LTR)**.
-
-### 🗄️ Real Persistence & Zero-Cloud Private LAN Sync
-- **Real ACID SQLite Database (WAL mode)** (`mongez_data.db`) storing all tasks, subtasks, habits, focus sessions, analytics heatmaps, study notes, canvas strokes, alarms, and VIP WhatsApp threads — plus **1-click Full JSON Export & Restore**.
-- **Private End-to-End Encrypted Wi-Fi Mesh**: UDP peer auto-discovery + QR Code / 6-digit PIN encrypted key exchange + **NIST SP 800-38D AES-256-GCM encrypted** WebSockets with replay-protected HMAC handshakes. Safe on university & shared Wi-Fi — zero cloud servers, zero accounts, zero subscriptions!
+### 🌊 Creative Engineering Productivity & Samsung Android 14/15 Reliability
+- **Flow State Overtime Mode (`وضع الانغماس`)**: Keep deep coding flow unbroken after `00:00` — softly chimes and counts up bonus Focus Overtime (`+04:15`) logged to SQLite until you choose *"Finish & Take Break"*.
+- **Peak Deep-Work Hours Analytics**: Real SQLite bar-chart analysis grouping your focus history into Morning, Afternoon, Evening, and Night windows alongside the 12-week heatmap.
+- **Social Media App Locker**: Opening any locked social app during Deep Focus immediately redirects straight back to **Mongez Deep Focus Vault**.
+- **Android 15 (`specialUse`) Live Chronometer**: Native OS ticking countdown in Samsung's upper notification bar with Pause/Resume/Stop actions and zero 6-hour `dataSync` timeout.
+- **Boot-Persistent Exact Alarms & Samsung Battery Helper**: `MongezBootReceiver` automatically restores daily `AlarmManager` study alarms after device reboot, with 1-tap buttons for **Alarms & Reminders** and **Unrestricted Battery (Never Sleep)**.
+- **Offline Rain / Brown Noise / Deep Drone + Spotify Integration** & **Samsung Notes Share + Live S-Pen Canvas**.
 
 ---
 
-## 🏗️ Architecture
+## 🏗️ Architecture & Security
 
 ```mermaid
 flowchart LR
-    Phone["Android Phone\n(NotificationListener + App Locker\n+ Chronometer + Home Widgets)"]
-    Tab["Samsung Galaxy Tab\n(Desk Mode + Samsung Notes Share\n+ Live S-Pen Canvas)"]
-    Laptop["Windows 11 x64 Laptop\n(Command Palette Ctrl+K + Mini HUD\n+ Remote Phone Shield)"]
+    Phone["Android Phone\n(Liquid Live Drop + 4 Shaped Widgets\n+ App Locker + NotificationListener\n+ specialUse Chronometer + Boot Alarms)"]
+    Tab["Samsung Galaxy Tab\n(Glass Side Rail + Desk Mode\n+ Samsung Notes Share + Live S-Pen Canvas)"]
+    Laptop["Windows 11 x64 Laptop\n(Command Cockpit + Ctrl+K + Mini HUD\n+ Remote Phone Shield & VIP WhatsApp)"]
 
-    Phone <-->|"Private LAN Wi-Fi\nUDP Discovery + PIN Pair\nHMAC-SHA256 WebSocket"| Laptop
-    Tab <-->|"Live S-Pen Strokes\n& Timer/Task Sync"| Laptop
-    Phone <-->|"Synced Focus State\n& VIP WhatsApp"| Tab
+    Phone <-->|"Private LAN Wi-Fi\nUDP Auto-Discovery + PIN Sealed Pair\nNIST AES-256-GCM Encrypted WebSocket"| Laptop
+    Tab <-->|"AES-256-GCM Encrypted\nLive S-Pen Strokes & Focus Sync"| Laptop
+    Phone <-->|"Encrypted Focus State\n& VIP WhatsApp Sync"| Tab
 ```
+
+- **NIST SP 800-38D AES-256-GCM End-to-End Encryption**: Every LAN WebSocket message and pairing secret exchange is encrypted & integrity-authenticated with random 96-bit IVs and replay-protected handshake timestamps — safe on shared university/campus Wi-Fi.
+- **Real ACID SQLite Persistence (WAL mode)** (`mongez_data.db`, schema v2) with **1-Click Full JSON Backup & Restore**.
+- **Real Android Release Signing**: Signed with a dedicated RSA-2048 release keystore (`mongez-release.jks`, kept local & gitignored) for seamless in-place APK upgrades.
 
 ---
 
@@ -73,14 +89,15 @@ flowchart LR
 ```text
 .
 ├── mongez_app/                  # Unified Flutter + Native Kotlin Android app
-│   ├── android/                 # Kotlin services (App Locker, NotificationListener, Chronometer, Widgets, AlarmManager)
+│   ├── android/                 # Kotlin services (Liquid Live Drop, 4 Shaped Widgets, App Locker,
+│   │                            # NotificationListener + WA Contact/Group Picker, specialUse Chronometer, Boot Alarms)
 │   ├── lib/
-│   │   ├── core/                # Theme tokens, Appearance Studio, Bilingual l10n, Procedural WAV generator
+│   │   ├── core/                # Theme tokens (3 styles), Bilingual l10n, NIST AES-256-GCM, Procedural WAV audio
 │   │   ├── data/                # Models & ACID SQLite v2 persistence (Android + Windows FFI)
-│   │   ├── services/            # Android Method/EventChannel bridge, LAN Sync, Audio & Media control
-│   │   ├── state/               # Zero-lag AppController (ValueNotifier tick/appearance isolation)
-│   │   └── ui/                  # Adaptive Shell, Focus Studio, Tasks, Samsung Notes, Shield & WA VIP, Devices, Settings
-│   └── test/                    # Unit & Responsive Widget tests (Phone RTL/LTR, Samsung Tab, Desktop)
+│   │   ├── services/            # Android Method/EventChannel bridge, Encrypted LAN Sync, Audio & Media control
+│   │   ├── state/               # Zero-lag AppController (ValueNotifier tick/appearance isolation + Flow Overtime)
+│   │   └── ui/                  # 3-tier Adaptive Shell (Phone/Tab/Laptop), Aura Bento, Flip Clock, Liquid Dome, Screens
+│   └── test/                    # Unit (NIST AES-GCM, SQLite, WAV, Encrypted Sync) & 3-Device Responsive Widget tests
 ├── build_android_apk.ps1        # One-command Release APK builder
 ├── setup_windows_build.ps1      # One-time Windows 11 C++ Build Tools & Developer Mode helper
 ├── build_windows_app.ps1        # One-command Windows 11 x64 release bundler
@@ -89,46 +106,34 @@ flowchart LR
 
 ---
 
-## 🚀 Build & Install
+## 🚀 Download, Build & Install
 
-### Prerequisites
-- Flutter SDK (`>= 3.24`) & Dart SDK (`>= 3.5`)
-- For Android: JDK 17 + Android SDK (API 36)
-- For Windows 11 x64: Visual Studio 2022 Build Tools (*Desktop development with C++*) + Windows Developer Mode enabled
+### Direct Android Install (Phone & Samsung Galaxy Tab)
+Download the latest signed APK directly from **[GitHub Releases (`v4.0.0`)](https://github.com/Eng3mr5aled/Mongez-Productivity-App/releases/latest)** and install it on your Android Phone or Samsung Tab.
 
-### 1. Run Tests & Static Analysis
+> **Upgrading from `v3.0.0` (debug-signed)?** Export a JSON backup in Settings first, uninstall `v3.0.0`, install `v4.0.0`, and restore your JSON backup. All future updates (`v4.x+`) will install seamlessly in place!
+
+### Build From Source
 ```powershell
+# 1. Verify analysis & full unit + multi-device widget test suite (7/7 tests)
 cd mongez_app
 flutter analyze --no-fatal-infos
 flutter test -r expanded
-```
 
-### 2. Build Android Release APK (Phone + Samsung Tab)
-```powershell
-cd mongez_app
+# 2. Build Android Release APK
 flutter build apk --release
 # Output: mongez_app/build/app/outputs/flutter-apk/app-release.apk
 ```
-Or run `./build_android_apk.ps1` from the repository root (copies output to `releases/Mongez-Android.apk`).
 
-> **Android Permissions Setup (inside the `Phone Shield` tab):**
-> 1. **Notification Access** — enables per-app muting, Quarantine Box, and VIP WhatsApp reading/reply.
-> 2. **Do Not Disturb Policy** — enables automatic & remote DND toggling.
-> 3. **Usage Access** + **Appear on Top** — enables instant Social Media App Lock redirect straight to Mongez Deep Focus.
-> 4. **Home Screen Widgets** — long-press your home screen → *Widgets* → **مُنجِز (Mongez)** to add the Pomodoro & Tasks widgets.
-
-### 3. Build Windows 11 (64-bit) Desktop App
+### Build Windows 11 (64-bit) Desktop App
 ```powershell
-# First-time setup (Run in Administrator PowerShell):
+# First-time setup (Run once in Administrator PowerShell):
 .\setup_windows_build.ps1
 
 # Build standalone Windows 11 release bundle:
 .\build_windows_app.ps1
 # Output: releases/Mongez-Windows-x64/mongez.exe
 ```
-
-### Sharing Releases on GitHub
-Large compiled binaries (`*.apk`, `Mongez-Windows-x64.zip`) are excluded from git history via `.gitignore`. Upload `releases/Mongez-Android.apk` as an asset under **GitHub Releases** so friends can download and install it directly!
 
 ---
 

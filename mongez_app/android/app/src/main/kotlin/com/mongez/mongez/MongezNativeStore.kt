@@ -32,7 +32,15 @@ object MongezNativeStore {
     private const val KEY_W_TASKS_JSON = "w_tasks_json"
     private const val KEY_W_TASKS_DONE = "w_tasks_done"
     private const val KEY_W_TASKS_TOTAL = "w_tasks_total"
+    private const val KEY_W_IS_RUNNING = "w_is_running"
+    private const val KEY_W_PROGRESS_PCT = "w_progress_pct"
+    private const val KEY_W_STREAK_DAYS = "w_streak_days"
+    private const val KEY_W_DEEP_MINS = "w_deep_mins"
+    private const val KEY_W_MUTED_COUNT = "w_muted_count"
+    private const val KEY_W_LATEST_VIP = "w_latest_vip"
+    private const val KEY_W_WEEK_MASK = "w_week_mask"
     private const val KEY_SAVED_ALARMS = "saved_daily_alarms_json"
+    private const val KEY_RECENT_WA_CHATS = "recent_wa_chats_json"
 
     data class SavedAlarm(val id: Int, val hour: Int, val minute: Int, val label: String)
 
@@ -86,7 +94,14 @@ object MongezNativeStore {
         activeTask: String,
         tasks: List<String>,
         doneCount: Int,
-        totalCount: Int
+        totalCount: Int,
+        isRunning: Boolean = false,
+        progressPct: Int = 0,
+        streakDays: Int = 0,
+        deepMinutes: Int = 0,
+        mutedCount: Int = 0,
+        latestVip: String = "💬 واتساب VIP · جاهز لرسائلك المهمة",
+        weekMask: Int = 0
     ) {
         val arr = JSONArray()
         for (t in tasks.take(4)) arr.put(t)
@@ -97,8 +112,74 @@ object MongezNativeStore {
             .putString(KEY_W_TASKS_JSON, arr.toString())
             .putInt(KEY_W_TASKS_DONE, doneCount)
             .putInt(KEY_W_TASKS_TOTAL, totalCount)
+            .putBoolean(KEY_W_IS_RUNNING, isRunning)
+            .putInt(KEY_W_PROGRESS_PCT, progressPct.coerceIn(0, 100))
+            .putInt(KEY_W_STREAK_DAYS, streakDays)
+            .putInt(KEY_W_DEEP_MINS, deepMinutes)
+            .putInt(KEY_W_MUTED_COUNT, mutedCount)
+            .putString(KEY_W_LATEST_VIP, latestVip)
+            .putInt(KEY_W_WEEK_MASK, weekMask)
             .apply()
         MongezWidgetUpdater.refreshAll(context)
+    }
+
+    fun getWidgetIsRunning(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_W_IS_RUNNING, false)
+
+    fun getWidgetProgressPct(context: Context): Int =
+        prefs(context).getInt(KEY_W_PROGRESS_PCT, 0)
+
+    fun getWidgetStreakDays(context: Context): Int =
+        prefs(context).getInt(KEY_W_STREAK_DAYS, 0)
+
+    fun getWidgetDeepMinutes(context: Context): Int =
+        prefs(context).getInt(KEY_W_DEEP_MINS, 0)
+
+    fun getWidgetMutedCount(context: Context): Int =
+        prefs(context).getInt(KEY_W_MUTED_COUNT, 0)
+
+    fun getWidgetLatestVip(context: Context): String =
+        prefs(context).getString(KEY_W_LATEST_VIP, "💬 واتساب VIP · جاهز لرسائلك المهمة")
+            ?: "💬 واتساب VIP · جاهز لرسائلك المهمة"
+
+    fun getWidgetWeekMask(context: Context): Int =
+        prefs(context).getInt(KEY_W_WEEK_MASK, 0)
+
+    /** Normalizes WhatsApp notification titles like "CSE Group (3 messages)" or "CSE Group: Ahmed" to clean chat name. */
+    fun cleanWaChatTitle(raw: String): String {
+        var t = raw.trim()
+        // Strip trailing message count like " (3 messages)" or " (٣ رسائل)"
+        t = t.replace(Regex("\\s*\\(\\d+[^)]*\\)\\s*$"), "").trim()
+        // Strip group sender suffix "Group Name: Sender"
+        val colonIdx = t.indexOf(':')
+        if (colonIdx > 1) {
+            t = t.substring(0, colonIdx).trim()
+        }
+        return t
+    }
+
+    @Synchronized
+    fun recordRecentWaChat(context: Context, rawTitle: String) {
+        val clean = cleanWaChatTitle(rawTitle)
+        if (clean.isEmpty() || clean.equals("WhatsApp", ignoreCase = true)) return
+        val existing = getRecentWaChats(context).filterNot { it.equals(clean, ignoreCase = true) }
+        val updated = (listOf(clean) + existing).take(40)
+        val arr = JSONArray()
+        for (name in updated) arr.put(name)
+        prefs(context).edit().putString(KEY_RECENT_WA_CHATS, arr.toString()).apply()
+    }
+
+    fun getRecentWaChats(context: Context): List<String> {
+        val out = mutableListOf<String>()
+        try {
+            val arr = JSONArray(prefs(context).getString(KEY_RECENT_WA_CHATS, "[]"))
+            for (i in 0 until arr.length()) {
+                val s = arr.optString(i, "").trim()
+                if (s.isNotEmpty()) out.add(s)
+            }
+        } catch (_: Exception) {
+        }
+        return out
     }
 
     fun getWidgetTimerText(context: Context): String =

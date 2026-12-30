@@ -92,7 +92,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
         if (c.isMiniHudMode) return _buildMiniHud(context, c, fc);
 
         final width = MediaQuery.of(context).size.width;
-        final isDesktop = width >= 860;
+        final isLaptop = width >= 1080;
+        final isTablet = width >= 660 && width < 1080;
+        final isDesktop = isLaptop || isTablet;
 
         final allNav = [
           (Icons.timer_outlined, Icons.timer_rounded, c.s.navFocus, c.isArabic ? 'التركيز' : 'Focus'),
@@ -424,69 +426,205 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                           ),
                         ),
 
-                      // Body with IndexedStack (instant 0ms switching, preserved scroll!)
+                      // Body with 3-Tier Adaptive Layout:
+                      // - Windows 11 Laptop (>=1080): Full Aura Command Cockpit Sidebar + Live Orb
+                      // - Samsung Galaxy Tab (660..1079): Compact Floating Glass Side Rail
+                      // - Android Phone (<660): Pin 1 Floating Capsule Dock + Elevated Central Focus Orb
                       Expanded(
                         child: isDesktop
                             ? Row(
                                 children: [
                                   Container(
-                                    width: 222,
-                                    padding: const EdgeInsets.all(12),
+                                    width: isLaptop ? 228 : 92,
+                                    padding: EdgeInsets.all(isLaptop ? 12 : 8),
                                     decoration: BoxDecoration(
-                                      color: fc.surface.withValues(alpha: 0.72),
+                                      color: fc.surface.withValues(alpha: 0.78),
                                       border: BorderDirectional(end: BorderSide(color: fc.border)),
                                     ),
                                     child: Column(
                                       children: [
-                                        for (int i = 0; i < allNav.length; i++)
-                                          Padding(
-                                            padding: const EdgeInsets.only(bottom: 5),
-                                            child: InkWell(
-                                              borderRadius: BorderRadius.circular(fc.radiusSm),
-                                              onTap: () => setState(() => _tab = i),
+                                        // Top Glowing Quick Focus Orb in Tablet/Laptop Rail
+                                        ValueListenableBuilder<TimerTickState>(
+                                          valueListenable: c.timerNotifier,
+                                          builder: (context, tick, _) {
+                                            return GestureDetector(
+                                              onTap: () {
+                                                if (_tab != 0) {
+                                                  setState(() => _tab = 0);
+                                                } else {
+                                                  tick.isRunning ? c.pauseFocus() : c.startOrResumeFocus();
+                                                }
+                                              },
                                               child: Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-                                                decoration: BoxDecoration(
-                                                  color: _tab == i ? fc.accentSoft : Colors.transparent,
-                                                  borderRadius: BorderRadius.circular(fc.radiusSm),
+                                                width: double.infinity,
+                                                margin: const EdgeInsets.only(bottom: 12),
+                                                padding: EdgeInsets.symmetric(
+                                                  horizontal: isLaptop ? 12 : 6,
+                                                  vertical: 10,
                                                 ),
-                                                child: Row(
-                                                  children: [
-                                                    Icon(
-                                                      _tab == i ? allNav[i].$2 : allNav[i].$1,
-                                                      size: 18,
-                                                      color: _tab == i ? fc.accent : fc.textMuted,
+                                                decoration: BoxDecoration(
+                                                  gradient: LinearGradient(
+                                                    colors: [
+                                                      fc.accent,
+                                                      Color.lerp(fc.accent, const Color(0xFF311B92), 0.35)!,
+                                                    ],
+                                                  ),
+                                                  borderRadius: BorderRadius.circular(fc.radiusSm),
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                      color: fc.accent.withValues(alpha: 0.32),
+                                                      blurRadius: 14,
                                                     ),
-                                                    const SizedBox(width: 11),
-                                                    Expanded(
-                                                      child: Text(
-                                                        allNav[i].$3,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
-                                                        style: TextStyle(
-                                                          fontSize: 13,
-                                                          fontWeight: _tab == i ? FontWeight.w700 : FontWeight.w500,
-                                                          color: _tab == i ? fc.accent : fc.textMuted,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    if (i == 3 && c.unreadQuarantineCount > 0)
-                                                      Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                                        decoration: BoxDecoration(
-                                                          color: fc.accent,
-                                                          borderRadius: BorderRadius.circular(999),
-                                                        ),
-                                                        child: Text(
-                                                          '${c.unreadQuarantineCount}',
-                                                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: fc.accentOnColor),
-                                                        ),
-                                                      ),
                                                   ],
+                                                ),
+                                                child: isLaptop
+                                                    ? Row(
+                                                        children: [
+                                                          Icon(
+                                                            tick.isRunning ? Icons.pause_rounded : Icons.bolt_rounded,
+                                                            color: Colors.white,
+                                                            size: 20,
+                                                          ),
+                                                          const SizedBox(width: 8),
+                                                          Expanded(
+                                                            child: Column(
+                                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                                              children: [
+                                                                Directionality(
+                                                                  textDirection: TextDirection.ltr,
+                                                                  child: Text(
+                                                                    tick.isInOvertime
+                                                                        ? '+${AppController.formatTime(tick.overtimeSeconds)}'
+                                                                        : AppController.formatTime(tick.secondsLeft),
+                                                                    style: const TextStyle(
+                                                                      fontFamily: 'MongezMono',
+                                                                      fontSize: 15,
+                                                                      fontWeight: FontWeight.w800,
+                                                                      color: Colors.white,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                                Text(
+                                                                  tick.isRunning ? c.s.deepFocusLabel : c.s.startFocus,
+                                                                  maxLines: 1,
+                                                                  overflow: TextOverflow.ellipsis,
+                                                                  style: TextStyle(
+                                                                    fontSize: 10.5,
+                                                                    color: Colors.white.withValues(alpha: 0.85),
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      )
+                                                    : Column(
+                                                        children: [
+                                                          Icon(
+                                                            tick.isRunning ? Icons.pause_rounded : Icons.bolt_rounded,
+                                                            color: Colors.white,
+                                                            size: 20,
+                                                          ),
+                                                          const SizedBox(height: 2),
+                                                          Directionality(
+                                                            textDirection: TextDirection.ltr,
+                                                            child: Text(
+                                                              AppController.formatTime(tick.secondsLeft),
+                                                              style: const TextStyle(
+                                                                fontFamily: 'MongezMono',
+                                                                fontSize: 11,
+                                                                fontWeight: FontWeight.w800,
+                                                                color: Colors.white,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                        Expanded(
+                                          child: ListView.builder(
+                                            itemCount: allNav.length,
+                                            itemBuilder: (_, i) => Padding(
+                                              padding: const EdgeInsets.only(bottom: 5),
+                                              child: InkWell(
+                                                borderRadius: BorderRadius.circular(fc.radiusSm),
+                                                onTap: () => setState(() => _tab = i),
+                                                child: Container(
+                                                  padding: EdgeInsets.symmetric(
+                                                    horizontal: isLaptop ? 13 : 6,
+                                                    vertical: isLaptop ? 11 : 9,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: _tab == i ? fc.accentSoft : Colors.transparent,
+                                                    borderRadius: BorderRadius.circular(fc.radiusSm),
+                                                    border: _tab == i
+                                                        ? Border.all(color: fc.accent.withValues(alpha: 0.45))
+                                                        : null,
+                                                  ),
+                                                  child: isLaptop
+                                                      ? Row(
+                                                          children: [
+                                                            Icon(
+                                                              _tab == i ? allNav[i].$2 : allNav[i].$1,
+                                                              size: 18,
+                                                              color: _tab == i ? fc.accent : fc.textMuted,
+                                                            ),
+                                                            const SizedBox(width: 11),
+                                                            Expanded(
+                                                              child: Text(
+                                                                allNav[i].$3,
+                                                                maxLines: 1,
+                                                                overflow: TextOverflow.ellipsis,
+                                                                style: TextStyle(
+                                                                  fontSize: 13,
+                                                                  fontWeight: _tab == i ? FontWeight.w700 : FontWeight.w500,
+                                                                  color: _tab == i ? fc.accent : fc.textMuted,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            if (i == 3 && c.unreadQuarantineCount > 0)
+                                                              Container(
+                                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                                                decoration: BoxDecoration(
+                                                                  color: fc.accent,
+                                                                  borderRadius: BorderRadius.circular(999),
+                                                                ),
+                                                                child: Text(
+                                                                  '${c.unreadQuarantineCount}',
+                                                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: fc.accentOnColor),
+                                                                ),
+                                                              ),
+                                                          ],
+                                                        )
+                                                      : Column(
+                                                          mainAxisSize: MainAxisSize.min,
+                                                          children: [
+                                                            Icon(
+                                                              _tab == i ? allNav[i].$2 : allNav[i].$1,
+                                                              size: 20,
+                                                              color: _tab == i ? fc.accent : fc.textMuted,
+                                                            ),
+                                                            const SizedBox(height: 3),
+                                                            Text(
+                                                              allNav[i].$4,
+                                                              maxLines: 1,
+                                                              overflow: TextOverflow.ellipsis,
+                                                              style: TextStyle(
+                                                                fontSize: 10,
+                                                                fontWeight: _tab == i ? FontWeight.w700 : FontWeight.w500,
+                                                                color: _tab == i ? fc.accent : fc.textMuted,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
                                                 ),
                                               ),
                                             ),
                                           ),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -496,85 +634,116 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                             : IndexedStack(index: _tab, children: _screens),
                       ),
 
-                      // Flagship Floating 5-Tab Pill Bottom Navigation Bar on Mobile
+                      // Pin 1 Signature Floating Capsule Bottom Dock WITH Elevated Central Glowing Focus Orb!
                       if (!isDesktop)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: fc.surface,
-                              borderRadius: BorderRadius.circular(22),
-                              border: Border.all(color: fc.borderHighlight.withValues(alpha: 0.7)),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.22),
-                                  blurRadius: 18,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                          child: SizedBox(
+                            height: 74,
+                            child: Stack(
+                              alignment: Alignment.bottomCenter,
+                              clipBehavior: Clip.none,
                               children: [
-                                for (int i = 0; i < 5; i++)
-                                  Expanded(
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () {
-                                        HapticFeedback.selectionClick();
-                                        setState(() => _tab = i);
-                                      },
-                                      child: AnimatedContainer(
-                                        duration: const Duration(milliseconds: 220),
-                                        curve: Curves.easeOutCubic,
-                                        padding: const EdgeInsets.symmetric(vertical: 8),
-                                        decoration: BoxDecoration(
-                                          color: _tab == i ? fc.accentSoft : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(16),
-                                        ),
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Stack(
-                                              clipBehavior: Clip.none,
-                                              children: [
-                                                Icon(
-                                                  _tab == i ? allNav[i].$2 : allNav[i].$1,
-                                                  size: 20,
-                                                  color: _tab == i ? fc.accent : fc.textMuted,
-                                                ),
-                                                if (i == 3 && c.unreadQuarantineCount > 0)
-                                                  PositionedDirectional(
-                                                    top: -3,
-                                                    end: -6,
-                                                    child: Container(
-                                                      width: 8,
-                                                      height: 8,
-                                                      decoration: BoxDecoration(
-                                                        color: fc.danger,
-                                                        shape: BoxShape.circle,
-                                                      ),
-                                                    ),
-                                                  ),
+                                Container(
+                                  height: 58,
+                                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                                  decoration: BoxDecoration(
+                                    color: fc.surface.withValues(alpha: 0.94),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: fc.borderHighlight.withValues(alpha: 0.85)),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.28),
+                                        blurRadius: 22,
+                                        offset: const Offset(0, 8),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      for (final idx in [1, 2])
+                                        Expanded(child: _DockNavItem(
+                                          icon: _tab == idx ? allNav[idx].$2 : allNav[idx].$1,
+                                          label: allNav[idx].$4,
+                                          selected: _tab == idx,
+                                          showDot: false,
+                                          onTap: () {
+                                            HapticFeedback.selectionClick();
+                                            setState(() => _tab = idx);
+                                          },
+                                        )),
+                                      const SizedBox(width: 68),
+                                      for (final idx in [3, 4])
+                                        Expanded(child: _DockNavItem(
+                                          icon: _tab == idx ? allNav[idx].$2 : allNav[idx].$1,
+                                          label: allNav[idx].$4,
+                                          selected: _tab == idx,
+                                          showDot: idx == 3 && c.unreadQuarantineCount > 0,
+                                          onTap: () {
+                                            HapticFeedback.selectionClick();
+                                            setState(() => _tab = idx);
+                                          },
+                                        )),
+                                    ],
+                                  ),
+                                ),
+                                // Elevated Central Glowing Focus Orb (Exact Pin 1!)
+                                Positioned(
+                                  top: 0,
+                                  child: ValueListenableBuilder<TimerTickState>(
+                                    valueListenable: c.timerNotifier,
+                                    builder: (context, tick, _) {
+                                      return GestureDetector(
+                                        onTap: () {
+                                          HapticFeedback.mediumImpact();
+                                          if (_tab != 0) {
+                                            setState(() => _tab = 0);
+                                          } else {
+                                            tick.isRunning ? c.pauseFocus() : c.startOrResumeFocus();
+                                          }
+                                        },
+                                        child: AnimatedContainer(
+                                          duration: const Duration(milliseconds: 220),
+                                          width: 58,
+                                          height: 58,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            gradient: RadialGradient(
+                                              center: const Alignment(-0.35, -0.4),
+                                              radius: 1.0,
+                                              colors: [
+                                                Color.lerp(fc.accent, Colors.white, 0.35)!,
+                                                fc.accent,
+                                                Color.lerp(fc.accent, const Color(0xFF281275), 0.45)!,
                                               ],
                                             ),
-                                            const SizedBox(height: 3),
-                                            Text(
-                                              allNav[i].$4,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 10.5,
-                                                fontWeight: _tab == i ? FontWeight.w800 : FontWeight.w500,
-                                                color: _tab == i ? fc.accent : fc.textMuted,
-                                              ),
+                                            border: Border.all(
+                                              color: _tab == 0
+                                                  ? Colors.white.withValues(alpha: 0.78)
+                                                  : fc.borderHighlight,
+                                              width: 2,
                                             ),
-                                          ],
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: (tick.isRunning ? fc.secondary : fc.accent)
+                                                    .withValues(alpha: tick.isRunning ? 0.65 : 0.48),
+                                                blurRadius: tick.isRunning ? 24 : 18,
+                                                offset: const Offset(0, 6),
+                                              ),
+                                            ],
+                                          ),
+                                          child: Icon(
+                                            _tab == 0
+                                                ? (tick.isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded)
+                                                : Icons.bolt_rounded,
+                                            color: Colors.white,
+                                            size: 28,
+                                          ),
                                         ),
-                                      ),
-                                    ),
+                                      );
+                                    },
                                   ),
+                                ),
                               ],
                             ),
                           ),
@@ -648,6 +817,63 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _DockNavItem extends StatelessWidget {
+  const _DockNavItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.showDot,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool showDot;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(icon, size: 20, color: selected ? fc.accent : fc.textMuted),
+              if (showDot)
+                PositionedDirectional(
+                  top: -3,
+                  end: -6,
+                  child: Container(
+                    width: 7.5,
+                    height: 7.5,
+                    decoration: BoxDecoration(color: fc.danger, shape: BoxShape.circle),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+              color: selected ? fc.accent : fc.textMuted,
+            ),
+          ),
+        ],
       ),
     );
   }

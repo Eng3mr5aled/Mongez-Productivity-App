@@ -12,6 +12,24 @@ import android.service.notification.StatusBarNotification
  */
 class MongezNotificationListenerService : NotificationListenerService() {
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        // Auto-discover active WhatsApp chats & groups already sitting in the notification shade!
+        try {
+            activeNotifications?.forEach { sbn ->
+                val pkg = sbn?.packageName ?: return@forEach
+                if (pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b") {
+                    val isSummary = (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+                    val title = sbn.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+                    if (!isSummary && title.isNotEmpty()) {
+                        MongezNativeStore.recordRecentWaChat(applicationContext, title)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
         val pkg = sbn.packageName ?: return
@@ -32,16 +50,26 @@ class MongezNotificationListenerService : NotificationListenerService() {
             // Skip WhatsApp summary notifications like "5 messages from 2 chats"
             val isSummary = (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0
             if (!isSummary) {
+                // Always record the chat/group title for 1-tap selection inside Mongez!
+                MongezNativeStore.recordRecentWaChat(applicationContext, title)
+                val cleanChat = MongezNativeStore.cleanWaChatTitle(title)
+                val senderName = if (title.contains(':')) {
+                    title.substringAfter(':').trim().ifEmpty { cleanChat }
+                } else {
+                    cleanChat
+                }
+
                 val watchedChats = MongezNativeStore.getWaVipChats(applicationContext)
                 val matchedChat = watchedChats.firstOrNull { w ->
                     val clean = w.trim().lowercase()
-                    clean.isNotEmpty() && title.lowercase().contains(clean)
+                    clean.isNotEmpty() && (title.lowercase().contains(clean) || cleanChat.lowercase().contains(clean))
                 }
                 if (matchedChat != null) {
                     var canReply = false
                     sbn.notification?.actions?.forEach { action ->
                         val remoteInput = action.remoteInputs?.firstOrNull()
                         if (remoteInput != null) {
+                            MongezNativeStore.waReplyActions[cleanChat.lowercase()] = Pair(action, remoteInput)
                             MongezNativeStore.waReplyActions[title.lowercase()] = Pair(action, remoteInput)
                             canReply = true
                         }
@@ -50,8 +78,8 @@ class MongezNotificationListenerService : NotificationListenerService() {
                     val waPayload = mapOf<String, Any>(
                         "type" to "wa_vip_message",
                         "id" to "wa_${sbn.postTime}_${title.hashCode()}_${text.hashCode()}",
-                        "chatName" to title,
-                        "sender" to title,
+                        "chatName" to cleanChat,
+                        "sender" to senderName,
                         "body" to text.take(400),
                         "canReply" to canReply,
                         "receivedAt" to sbn.postTime

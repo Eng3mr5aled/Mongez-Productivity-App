@@ -161,6 +161,13 @@ class AndroidBridge {
     required List<String> tasks,
     required int doneCount,
     required int totalCount,
+    bool isRunning = false,
+    int progressPct = 0,
+    int streakDays = 0,
+    int deepMinutes = 0,
+    int mutedCount = 0,
+    String latestVip = '💬 واتساب VIP · جاهز لرسائلك المهمة',
+    int weekMask = 0,
   }) async {
     if (!isSupported) return;
     try {
@@ -171,6 +178,38 @@ class AndroidBridge {
         'tasks': tasks,
         'doneCount': doneCount,
         'totalCount': totalCount,
+        'isRunning': isRunning,
+        'progressPct': progressPct,
+        'streakDays': streakDays,
+        'deepMinutes': deepMinutes,
+        'mutedCount': mutedCount,
+        'latestVip': latestVip,
+        'weekMask': weekMask,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> updateLiveDrop({
+    required bool active,
+    required String style,
+    required String title,
+    required String task,
+    int endEpochMs = 0,
+    int secondsLeft = 3000,
+    int totalSeconds = 3000,
+    bool isRunning = true,
+  }) async {
+    if (!isSupported) return;
+    try {
+      await _method.invokeMethod('updateLiveDrop', {
+        'active': active,
+        'style': style,
+        'title': title,
+        'task': task,
+        'endEpochMs': endEpochMs,
+        'secondsLeft': secondsLeft,
+        'totalSeconds': totalSeconds,
+        'isRunning': isRunning,
       });
     } catch (_) {}
   }
@@ -182,6 +221,40 @@ class AndroidBridge {
         'chatName': chatName,
         'message': message,
       });
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens Android's native Contacts picker (zero runtime permissions required!)
+  /// and returns the exact contact display name as shown in WhatsApp notifications.
+  Future<String?> pickContactName() async {
+    if (!isSupported) return null;
+    try {
+      final name = await _method.invokeMethod<String>('pickContact');
+      return (name != null && name.trim().isNotEmpty) ? name.trim() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Returns recently detected WhatsApp individual & group chat titles from notifications.
+  Future<List<String>> getRecentWaChats() async {
+    if (!isSupported) return const [];
+    try {
+      final res = await _method.invokeMethod<List<dynamic>>('getRecentWaChats');
+      if (res == null) return const [];
+      return res.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<bool> openWhatsApp() async {
+    if (!isSupported) return false;
+    try {
+      final ok = await _method.invokeMethod<bool>('openWhatsApp');
       return ok ?? false;
     } catch (_) {
       return false;

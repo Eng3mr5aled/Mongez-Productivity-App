@@ -1,7 +1,7 @@
 name: mongez
 description: "Mongez (مُنجِز) — Multi-device engineering productivity, Pomodoro, Samsung Notes bridge, and remote Android phone control."
 publish_to: 'none'
-version: 3.1.0+4
+version: 4.0.0+5
 
 environment:
   sdk: ^3.14.4

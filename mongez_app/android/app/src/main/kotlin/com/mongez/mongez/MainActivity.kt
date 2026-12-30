@@ -1,5 +1,6 @@
 package com.mongez.mongez
 
+import android.app.Activity
 import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.NotificationChannel
@@ -25,6 +26,7 @@ import android.os.Process
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.ContactsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.KeyEvent
@@ -43,11 +45,13 @@ class MainActivity : FlutterActivity() {
         private const val EVENT_CHANNEL = "com.mongez.app/events"
         private const val ALARM_CHANNEL_ID = "mongez_alarm_channel"
         private const val ALARM_NOTIF_ID = 4099
+        private const val REQUEST_PICK_CONTACT = 9041
     }
 
     private val bgExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var activeRingtone: Ringtone? = null
+    private var pendingContactResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,9 +126,29 @@ class MainActivity : FlutterActivity() {
                         val tasks = call.argument<List<String>>("tasks") ?: emptyList()
                         val doneCount = call.argument<Int>("doneCount") ?: 0
                         val totalCount = call.argument<Int>("totalCount") ?: 0
+                        val isRunning = call.argument<Boolean>("isRunning") ?: false
+                        val progressPct = call.argument<Int>("progressPct") ?: 0
+                        val streakDays = call.argument<Int>("streakDays") ?: 0
+                        val deepMinutes = call.argument<Int>("deepMinutes") ?: 0
+                        val mutedCount = call.argument<Int>("mutedCount") ?: 0
+                        val latestVip = call.argument<String>("latestVip") ?: "💬 واتساب VIP · جاهز لرسائلك المهمة"
+                        val weekMask = call.argument<Int>("weekMask") ?: 0
                         MongezNativeStore.saveWidgetSnapshot(
-                            this, timerText, phaseLabel, activeTask, tasks, doneCount, totalCount
+                            this, timerText, phaseLabel, activeTask, tasks, doneCount, totalCount,
+                            isRunning, progressPct, streakDays, deepMinutes, mutedCount, latestVip, weekMask
                         )
+                        result.success(true)
+                    }
+                    "updateLiveDrop" -> {
+                        val active = call.argument<Boolean>("active") ?: false
+                        val style = call.argument<String>("style") ?: "liquidDroplet"
+                        val title = call.argument<String>("title") ?: "Deep Focus"
+                        val task = call.argument<String>("task") ?: ""
+                        val endEpochMs = (call.argument<Number>("endEpochMs") ?: 0L).toLong()
+                        val secondsLeft = call.argument<Int>("secondsLeft") ?: 3000
+                        val totalSeconds = call.argument<Int>("totalSeconds") ?: 3000
+                        val isRunning = call.argument<Boolean>("isRunning") ?: true
+                        updateLiveDropOverlay(active, style, title, task, endEpochMs, secondsLeft, totalSeconds, isRunning)
                         result.success(true)
                     }
                     "drainPendingQuarantined" -> result.success(MongezNativeStore.drainPendingQuarantined(this))
@@ -134,6 +158,27 @@ class MainActivity : FlutterActivity() {
                         val chatName = call.argument<String>("chatName") ?: ""
                         val message = call.argument<String>("message") ?: ""
                         result.success(sendDirectWhatsAppReply(chatName, message))
+                    }
+                    "pickContact" -> {
+                        launchContactPicker(result)
+                    }
+                    "getRecentWaChats" -> {
+                        result.success(MongezNativeStore.getRecentWaChats(this))
+                    }
+                    "openWhatsApp" -> {
+                        val launch = packageManager.getLaunchIntentForPackage("com.whatsapp")
+                            ?: packageManager.getLaunchIntentForPackage("com.whatsapp.w4b")
+                        if (launch != null) {
+                            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            try {
+                                startActivity(launch)
+                                result.success(true)
+                            } catch (_: Exception) {
+                                result.success(false)
+                            }
+                        } else {
+                            result.success(false)
+                        }
                     }
                     "scheduleDailyAlarm" -> {
                         val id = call.argument<Int>("id") ?: 5100
@@ -175,6 +220,49 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    @Suppress("DEPRECATION")
+    private fun launchContactPicker(result: MethodChannel.Result) {
+        pendingContactResult?.success(null)
+        pendingContactResult = result
+        try {
+            val intent = Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)
+            startActivityForResult(intent, REQUEST_PICK_CONTACT)
+        } catch (_: Exception) {
+            pendingContactResult?.success(null)
+            pendingContactResult = null
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQUEST_PICK_CONTACT) {
+            val res = pendingContactResult
+            pendingContactResult = null
+            if (resultCode == Activity.RESULT_OK && data?.data != null) {
+                var pickedName: String? = null
+                try {
+                    contentResolver.query(
+                        data.data!!,
+                        arrayOf(ContactsContract.Contacts.DISPLAY_NAME),
+                        null,
+                        null,
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            pickedName = cursor.getString(0)?.trim()
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+                res?.success(pickedName)
+            } else {
+                res?.success(null)
+            }
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
         if (intent.getBooleanExtra("open_vault", false)) {
@@ -186,6 +274,16 @@ class MainActivity : FlutterActivity() {
                 )
             )
             intent.removeExtra("open_vault")
+        }
+        val widgetAction = intent.getStringExtra("widget_action")
+        if (!widgetAction.isNullOrEmpty()) {
+            MongezNativeStore.emitEventNow(
+                mapOf(
+                    "type" to "notif_timer_action",
+                    "action" to widgetAction
+                )
+            )
+            intent.removeExtra("widget_action")
         }
         handleIncomingShareIntent(intent)
     }
@@ -445,6 +543,36 @@ class MainActivity : FlutterActivity() {
                 }
             } else {
                 stopService(svcIntent)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun updateLiveDropOverlay(
+        active: Boolean,
+        style: String,
+        title: String,
+        task: String,
+        endEpochMs: Long,
+        secondsLeft: Int,
+        totalSeconds: Int,
+        isRunning: Boolean
+    ) {
+        val intent = Intent(this, MongezLiveDropOverlayService::class.java).apply {
+            putExtra(MongezLiveDropOverlayService.EXTRA_ACTIVE, active)
+            putExtra(MongezLiveDropOverlayService.EXTRA_STYLE, style)
+            putExtra(MongezLiveDropOverlayService.EXTRA_TITLE, title)
+            putExtra(MongezLiveDropOverlayService.EXTRA_TASK, task)
+            putExtra(MongezLiveDropOverlayService.EXTRA_END_EPOCH_MS, endEpochMs)
+            putExtra(MongezLiveDropOverlayService.EXTRA_SECONDS_LEFT, secondsLeft)
+            putExtra(MongezLiveDropOverlayService.EXTRA_TOTAL_SECONDS, totalSeconds)
+            putExtra(MongezLiveDropOverlayService.EXTRA_IS_RUNNING, isRunning)
+        }
+        try {
+            if (active && Settings.canDrawOverlays(this)) {
+                startService(intent)
+            } else {
+                stopService(intent)
             }
         } catch (_: Exception) {
         }

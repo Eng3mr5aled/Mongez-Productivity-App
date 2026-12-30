@@ -109,16 +109,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               final wide = box.maxWidth >= 560;
                               final cards = [
                                 _StyleOptionCard(
+                                  title: c.s.styleObsidian,
+                                  selected: c.visualStyle == AppVisualStyle.obsidian,
+                                  swatches: const [Color(0xFF09090D), Color(0xFF7C5CFF), Color(0xFF4FC3F7)],
+                                  onTap: () => c.setVisualStyle(AppVisualStyle.obsidian),
+                                ),
+                                _StyleOptionCard(
                                   title: c.s.styleWarmZen,
                                   selected: c.visualStyle == AppVisualStyle.warmZen,
                                   swatches: const [Color(0xFF1C1A17), Color(0xFFE8824A), Color(0xFF6CBF93)],
                                   onTap: () => c.setVisualStyle(AppVisualStyle.warmZen),
-                                ),
-                                _StyleOptionCard(
-                                  title: c.s.styleObsidian,
-                                  selected: c.visualStyle == AppVisualStyle.obsidian,
-                                  swatches: const [Color(0xFF07080D), Color(0xFF7C6CFF), Color(0xFF2CE5A7)],
-                                  onTap: () => c.setVisualStyle(AppVisualStyle.obsidian),
                                 ),
                                 _StyleOptionCard(
                                   title: c.s.styleHardware,
@@ -298,6 +298,72 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ],
                               selected: {c.langCode},
                               onSelectionChanged: (s) => c.setLanguage(s.first),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // ========== SAMSUNG FLOATING "LIVE DROP" CAPSULE ==========
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.water_drop_rounded, size: 19, color: fc.secondary),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  c.s.liveDropSection,
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Material(
+                            color: fc.surfaceSub,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(fc.radiusSm),
+                              side: BorderSide(color: fc.border),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: SwitchListTile(
+                              dense: true,
+                              title: Text(
+                                c.s.liveDropToggle,
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
+                              value: c.liveDropEnabled,
+                              onChanged: c.setLiveDropEnabled,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<LiveDropStyle>(
+                              segments: [
+                                ButtonSegment(
+                                  value: LiveDropStyle.liquidDroplet,
+                                  label: Text(c.s.dropDroplet, style: const TextStyle(fontSize: 11.5)),
+                                ),
+                                ButtonSegment(
+                                  value: LiveDropStyle.auraPill,
+                                  label: Text(c.s.dropAuraPill, style: const TextStyle(fontSize: 11.5)),
+                                ),
+                                ButtonSegment(
+                                  value: LiveDropStyle.bottomDome,
+                                  label: Text(c.s.dropBottomDome, style: const TextStyle(fontSize: 11.5)),
+                                ),
+                              ],
+                              selected: {c.liveDropStyle},
+                              onSelectionChanged: (s) => c.setLiveDropStyle(s.first),
                             ),
                           ),
                         ],

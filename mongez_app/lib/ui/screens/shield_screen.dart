@@ -37,6 +37,153 @@ class _ShieldScreenState extends State<ShieldScreen> {
     super.dispose();
   }
 
+  Future<void> _showRecentWaChatsSheet() async {
+    final c = widget.controller;
+    await c.refreshRecentWaChats();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.fc.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(context.fc.radius)),
+      ),
+      builder: (ctx) => AnimatedBuilder(
+        animation: c,
+        builder: (ctx, _) {
+          final fc = ctx.fc;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: fc.borderHighlight,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    Icon(Icons.forum_rounded, color: fc.secondary, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        c.isArabic ? 'شاتات وجروبات واتساب الأخيرة' : 'Recent WhatsApp Chats & Groups',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => c.refreshRecentWaChats(),
+                      icon: Icon(Icons.refresh_rounded, size: 19, color: fc.textMuted),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (c.recentWaChats.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Text(
+                      c.isArabic
+                          ? 'أول ما توصلك أي رسالة من جروب أو شخص على واتساب هيظهر اسمه هنا تلقائياً عشان تختاره بضغطة واحدة — أو اختار مباشرة من جهات الاتصال!'
+                          : 'Incoming WhatsApp chats & group names appear here automatically for 1-tap selection — or pick directly from Phone Contacts!',
+                      style: TextStyle(fontSize: 12.5, color: fc.textMuted, height: 1.45),
+                    ),
+                  )
+                else
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 280),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: c.recentWaChats.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 7),
+                      itemBuilder: (_, i) {
+                        final name = c.recentWaChats[i];
+                        final already = c.waVipChats.any((w) => w.toLowerCase() == name.toLowerCase());
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(fc.radiusSm),
+                          onTap: () {
+                            if (already) {
+                              c.removeWaVipChat(name);
+                            } else {
+                              c.addWaVipChat(name);
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                            decoration: BoxDecoration(
+                              color: already ? fc.secondarySoft : fc.surfaceSub,
+                              borderRadius: BorderRadius.circular(fc.radiusSm),
+                              border: Border.all(color: already ? fc.secondary : fc.border),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  already ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded,
+                                  size: 19,
+                                  color: already ? fc.secondary : fc.textMuted,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(name, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                                ),
+                                Text(
+                                  already ? (c.isArabic ? 'مُضاف ✓' : 'Added ✓') : (c.isArabic ? 'اختيار' : 'Select'),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: already ? fc.secondary : fc.accent,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: fc.accent,
+                          foregroundColor: fc.accentOnColor,
+                        ),
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          await c.pickContactAndAddWaVip();
+                        },
+                        icon: const Icon(Icons.contacts_rounded, size: 17),
+                        label: Text(
+                          c.isArabic ? 'من جهات الاتصال' : 'Phone Contacts',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => c.androidBridge.openWhatsApp(),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                      label: Text(c.isArabic ? 'فتح واتساب' : 'WhatsApp', style: const TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _showAddCustomAppDialog() async {
     final c = widget.controller;
     final nameCtrl = TextEditingController();
@@ -380,6 +527,46 @@ class _ShieldScreenState extends State<ShieldScreen> {
                                       style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
                                     ),
                                   ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              // 1-Tap Native Pickers: Phone Contacts + Recent WhatsApp Chats/Groups + Open WhatsApp
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: fc.secondary,
+                                      foregroundColor: fc.accentOnColor,
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                    ),
+                                    onPressed: () => c.pickContactAndAddWaVip(),
+                                    icon: const Icon(Icons.contacts_rounded, size: 16),
+                                    label: Text(
+                                      c.isArabic ? 'اختيار من جهات الاتصال' : 'Pick Contact',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                  FilledButton.tonalIcon(
+                                    onPressed: _showRecentWaChatsSheet,
+                                    icon: const Icon(Icons.forum_rounded, size: 16),
+                                    label: Text(
+                                      c.isArabic
+                                          ? 'شاتات وجروبات واتساب (${c.recentWaChats.length})'
+                                          : 'WhatsApp Chats (${c.recentWaChats.length})',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                  if (c.androidBridge.isSupported)
+                                    OutlinedButton.icon(
+                                      onPressed: () => c.androidBridge.openWhatsApp(),
+                                      icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                                      label: Text(
+                                        c.isArabic ? 'فتح واتساب' : 'Open WhatsApp',
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                    ),
                                 ],
                               ),
                               const SizedBox(height: 10),

@@ -169,10 +169,22 @@ class AppStrings {
   String get cornerSoft => isArabic ? 'ناعم دائري' : 'Soft';
   String get textScaleLabel => isArabic ? 'حجم الخط والواجهة' : 'UI Text Size';
   String get ambientEffectLabel => isArabic ? 'خلفية الإضاءة / الشبكة النقطية' : 'Ambient Glow / Dot-Matrix Backdrop';
-  String get widgetsGuideTitle => isArabic ? 'ويدجتس الشاشة الرئيسية (Home Widgets)' : 'Android Home Screen Widgets';
+  String get widgetsGuideTitle => isArabic ? '4 ويدجتس جديدة للشاشة الرئيسية (Android Widgets)' : '4 Shaped Android Home Screen Widgets';
   String get widgetsGuideBody => isArabic
-      ? 'دوس مطوّل على الشاشة الرئيسية في موبايلك أو الـ Samsung Tab → اختار Widgets → مُنجِز، وضيف ويدجت البومودورو وويدجت مهام اليوم!'
-      : 'Long-press your Android / Samsung Tab home screen → Widgets → Mongez to pin the live Pomodoro Timer & Today\'s Tasks widgets!';
+      ? 'دوس مطوّل على الشاشة الرئيسية في موبايلك أو الـ Samsung Tab → Widgets → مُنجِز: هتلاقي (1) كبسولة البومودورو بتحكم مباشر، (2) ويدجت Bento المهام، (3) قطرة التركيز الزجاجية 2×2، (4) ويدجت السلسلة وواتساب VIP!'
+      : 'Long-press your Android / Samsung Tab home screen → Widgets → Mongez to pin all 4 shaped widgets: Aura Focus Pill, 1+2 Bento Tasks, 2×2 Liquid-Glass Droplet Orb, and Streak + VIP WhatsApp!';
+  String get liveDropSection => isArabic ? 'كبسولة التايمر العايمة على الشاشة (Live Drop)' : 'Samsung Floating "Live Drop" Capsule';
+  String get liveDropToggle => isArabic ? 'إظهار الكبسولة العايمة فوق التطبيقات أثناء التايمر' : 'Show floating timer capsule over any app';
+  String get dropDroplet => isArabic ? 'قطرة زجاجية' : 'Liquid Droplet';
+  String get dropAuraPill => isArabic ? 'كبسولة Aura' : 'Aura Pill';
+  String get dropBottomDome => isArabic ? 'قبة مضيئة' : 'Glowing Dome';
+  String get clockAuraBento => isArabic ? 'Bento Aura' : 'Aura Bento';
+  String get clockLiquidRing => isArabic ? 'دايرة زجاجية' : 'Liquid Ring';
+  String get clockFlip => isArabic ? 'ساعة Flip' : 'Flip Clock';
+  String get flowOvertimeLabel => isArabic ? 'وضع الانغماس (Flow Overtime) — كمّل تركيز بعد 00:00' : 'Flow State Overtime — keep counting bonus focus after 00:00';
+  String get flowOvertimeActive => isArabic ? 'انغماس إضافي ✨' : 'FLOW OVERTIME ✨';
+  String get finishAndBreak => isArabic ? 'إنهاء وابدأ البريك' : 'Finish & Take Break';
+  String get peakHoursTitle => isArabic ? 'أفضل ساعات تركيزك (Peak Hours)' : 'Peak Deep-Work Hours';
   String get permGrantBtn => isArabic ? 'تفعيل' : 'Grant';
   String get windowsRemoteNotice => isArabic
       ? 'أنت على Windows 11 — أي تغيير بتعمله هنا بيتبعت فوراً لموبايلك الأندرويد المتوصل!'
@@ -228,9 +240,9 @@ class AppStrings {
   String get settingsTitle => isArabic ? 'الإعدادات والتحكم الكامل' : 'Settings & Full Control';
   String get appearanceSection => isArabic ? 'المظهر والشكل (Appearance)' : 'Appearance & Visual Style';
   String get visualStyleLabel => isArabic ? 'ستايل التصميم' : 'Design Style';
-  String get styleWarmZen => isArabic ? 'Warm Zen Studio (دافي وهادي)' : 'Warm Zen Studio (Calm & Warm)';
-  String get styleObsidian => isArabic ? 'Obsidian Precision (فخم OLED)' : 'Obsidian Precision (Linear Dark)';
-  String get styleHardware => isArabic ? 'Hardware Tactile (هندسي جريء)' : 'Hardware Tactile (Nothing OS)';
+  String get styleWarmZen => isArabic ? 'Warm Zen Studio (دافي وهادي)' : 'Warm Zen Studio (Warm & Calm)';
+  String get styleObsidian => isArabic ? 'Aura Liquid Glass (زجاجي نيون)' : 'Aura Liquid Glass (Bento & Halo)';
+  String get styleHardware => isArabic ? 'Tactile Kinetic (هندسي جريء)' : 'Tactile Kinetic (Hardware & Pop)';
   String get languageLabel => isArabic ? 'اللغة' : 'Language';
   String get themeLabel => isArabic ? 'الوضع (داكن / فاتح)' : 'Theme Mode';
   String get darkMode => isArabic ? 'الوضع الداكن (مهندسين)' : 'Dark Mode';

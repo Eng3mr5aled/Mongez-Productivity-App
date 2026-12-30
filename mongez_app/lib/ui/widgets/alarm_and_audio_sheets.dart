@@ -193,6 +193,12 @@ class _AlarmControlSheetState extends State<_AlarmControlSheet> {
                       value: c.autoStartNextFocus,
                       onChanged: c.setAutoStartNextFocus,
                     ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: Text(c.s.flowOvertimeLabel, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      value: c.flowOvertimeEnabled,
+                      onChanged: c.setFlowOvertimeEnabled,
+                    ),
                   ],
                 ),
               ),
@@ -758,9 +764,9 @@ class _OnboardingSheet extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     for (final entry in [
+                      (AppVisualStyle.obsidian, 'Aura Liquid Glass'),
                       (AppVisualStyle.warmZen, 'Warm Zen Studio'),
-                      (AppVisualStyle.obsidian, 'Obsidian Precision'),
-                      (AppVisualStyle.hardware, 'Hardware Tactile'),
+                      (AppVisualStyle.hardware, 'Tactile Kinetic'),
                     ])
                       ChoiceChip(
                         label: Text(

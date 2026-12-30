@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../state/app_controller.dart';
+import '../widgets/aura_focus_views.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/mongez_backdrop.dart';
 
@@ -175,36 +176,12 @@ class _PhoneVaultScreenState extends State<PhoneVaultScreen> {
                       ],
                     ),
                     const SizedBox(height: 28),
-                    GestureDetector(
-                      onTapDown: (_) => _startHold(),
-                      onTapUp: (_) => _cancelHold(),
-                      onTapCancel: _cancelHold,
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-                        decoration: BoxDecoration(
-                          color: fc.surface,
-                          borderRadius: BorderRadius.circular(fc.radiusSm),
-                          border: Border.all(color: fc.borderHighlight),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(c.s.emergencyExit, style: TextStyle(fontSize: 12.5, color: fc.textMuted, fontWeight: FontWeight.w600)),
-                            if (_holdProgress > 0) ...[
-                              const SizedBox(height: 8),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(999),
-                                child: LinearProgressIndicator(
-                                  value: _holdProgress.clamp(0.0, 1.0),
-                                  minHeight: 5,
-                                  color: fc.accent,
-                                  backgroundColor: fc.surfaceSub,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+                    // Pin 2 (Wabi) Rising Iridescent Convex Dome Hold-to-Exit
+                    RisingIridescentDome(
+                      label: c.s.emergencyExit,
+                      holdProgress: _holdProgress,
+                      onHoldStart: _startHold,
+                      onHoldEnd: _cancelHold,
                     ),
                   ],
                 ),

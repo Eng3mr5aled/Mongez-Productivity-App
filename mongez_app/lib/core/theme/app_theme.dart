@@ -2,9 +2,23 @@ import 'package:flutter/material.dart';
 
 /// User-selectable flagship visual styles in Settings -> Appearance.
 enum AppVisualStyle {
-  warmZen,    // Default: Warm Zen Studio
-  obsidian,   // Obsidian Precision (Linear x Raycast)
-  hardware,   // Hardware Tactile (Nothing OS x Dieter Rams)
+  warmZen,    // Warm Zen Studio (Calm Terracotta & Sage)
+  obsidian,   // Aura Liquid Glass (Pin 1 Obsidian Violet Dark / Pin 2 Wabi Alabaster Light)
+  hardware,   // Tactile Kinetic (Pop & Nothing OS Dot-Matrix)
+}
+
+/// Interactive Focus Clock faces (swipeable / switchable right on the Focus screen).
+enum ClockFaceStyle {
+  auraBento,  // Pin 1 Asymmetric 1+2 Electric Bento + Arc Gauge
+  liquidRing, // Pin 2 Liquid-Glass Aura Glow Ring
+  flipClock,  // Pin 3 Tactile 3D Mechanical Flip Clock
+}
+
+/// Samsung Screen Floating "Live Drop" Overlay Capsule styles.
+enum LiveDropStyle {
+  liquidDroplet, // Pin 2 Refractive Liquid-Glass Droplet
+  auraPill,      // Pin 1 Deep Obsidian Glowing Violet Pill
+  bottomDome,    // Pin 2 Rising Iridescent Bottom Dome
 }
 
 /// Custom accent color override presets in Settings -> Appearance.
@@ -133,49 +147,50 @@ class MongezThemeTokens extends ThemeExtension<MongezThemeTokens> {
 
   static const obsidianDark = MongezThemeTokens(
     style: AppVisualStyle.obsidian,
-    bg: Color(0xFF07080D),
-    surface: Color(0xFF0F111A),
-    surfaceSub: Color(0xFF161926),
-    border: Color(0x18FFFFFF),
-    borderHighlight: Color(0x30FFFFFF),
-    textPrimary: Color(0xFFF5F7FF),
-    textMuted: Color(0xFF848DA8),
-    accent: Color(0xFF7C6CFF),
+    bg: Color(0xFF09090D),
+    surface: Color(0xFF14131E),
+    surfaceSub: Color(0xFF1C1A2B),
+    border: Color(0x22A78BFA),
+    borderHighlight: Color(0x47A78BFA),
+    textPrimary: Color(0xFFFFFFFF),
+    textMuted: Color(0xFF9194AC),
+    accent: Color(0xFF7C5CFF),
     accentOnColor: Color(0xFFFFFFFF),
-    accentSoft: Color(0x287C6CFF),
-    secondary: Color(0xFF2CE5A7),
-    secondarySoft: Color(0x242CE5A7),
+    accentSoft: Color(0x2E7C5CFF),
+    secondary: Color(0xFF4FC3F7),
+    secondarySoft: Color(0x264FC3F7),
     amber: Color(0xFFF59E0B),
     amberSoft: Color(0x24F59E0B),
     danger: Color(0xFFFF5C7A),
-    dangerSoft: Color(0x24FF5C7A),
-    radius: 18,
-    radiusSm: 11,
+    dangerSoft: Color(0x26FF5C7A),
+    radius: 24,
+    radiusSm: 16,
     segmentedDial: false,
     dotMatrixBg: false,
     ambientEnabled: true,
   );
 
+  // Pin 2 Wabi Warm Blush-Alabaster Liquid Glass Light Theme!
   static const obsidianLight = MongezThemeTokens(
     style: AppVisualStyle.obsidian,
-    bg: Color(0xFFF5F6FA),
-    surface: Color(0xFFFFFFFF),
-    surfaceSub: Color(0xFFEEF0F7),
-    border: Color(0x180F172A),
-    borderHighlight: Color(0x300F172A),
-    textPrimary: Color(0xFF0C1020),
-    textMuted: Color(0xFF626B84),
-    accent: Color(0xFF5B4BFF),
+    bg: Color(0xFFF2EAE4),
+    surface: Color(0xFFFCFAF8),
+    surfaceSub: Color(0xFFEAE1DA),
+    border: Color(0x1F1C1B1A),
+    borderHighlight: Color(0x386366F1),
+    textPrimary: Color(0xFF1C1B1A),
+    textMuted: Color(0xFF6B6560),
+    accent: Color(0xFF6344F5),
     accentOnColor: Color(0xFFFFFFFF),
-    accentSoft: Color(0x205B4BFF),
-    secondary: Color(0xFF0D9F6E),
-    secondarySoft: Color(0x200D9F6E),
+    accentSoft: Color(0x1F6344F5),
+    secondary: Color(0xFF0284C7),
+    secondarySoft: Color(0x1E0284C7),
     amber: Color(0xFFD97706),
     amberSoft: Color(0x1CD97706),
     danger: Color(0xFFE11D48),
     dangerSoft: Color(0x1CE11D48),
-    radius: 18,
-    radiusSm: 11,
+    radius: 24,
+    radiusSm: 16,
     segmentedDial: false,
     dotMatrixBg: false,
     ambientEnabled: true,

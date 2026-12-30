@@ -86,6 +86,11 @@
                 android:value="Persistent Pomodoro countdown timer and user-enabled social media focus shield" />
         </service>
 
+        <!-- Samsung Screen "Liquid Live Drop" Floating Timer Overlay Service -->
+        <service
+            android:name=".MongezLiveDropOverlayService"
+            android:exported="false" />
+
         <!-- Notification Shade Timer Buttons Receiver -->
         <receiver
             android:name=".MongezTimerActionReceiver"
@@ -121,10 +126,10 @@
                 android:resource="@xml/widget_pomodoro_info" />
         </receiver>
 
-        <!-- Home Screen Widget #2: Daily Tasks -->
+        <!-- Home Screen Widget #2: Aura 1+2 Bento Tasks & Score -->
         <receiver
             android:name=".MongezTasksWidgetProvider"
-            android:label="مُنجِز — مهام اليوم"
+            android:label="مُنجِز — Bento المهام"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -132,6 +137,32 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_tasks_info" />
+        </receiver>
+
+        <!-- Home Screen Widget #3: Wabi Liquid-Glass Droplet Focus Orb -->
+        <receiver
+            android:name=".MongezDropletWidgetProvider"
+            android:label="مُنجِز — قطرة التركيز"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_droplet_info" />
+        </receiver>
+
+        <!-- Home Screen Widget #4: Aura Squircle Streak & VIP Shield -->
+        <receiver
+            android:name=".MongezStreakShieldWidgetProvider"
+            android:label="مُنجِز — السلسلة وواتساب VIP"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_streak_shield_info" />
         </receiver>
 
         <meta-data

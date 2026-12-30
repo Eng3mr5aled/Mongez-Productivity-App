@@ -3,6 +3,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/models/models.dart';
 import '../../state/app_controller.dart';
 import '../widgets/alarm_and_audio_sheets.dart';
+import '../widgets/aura_focus_views.dart';
 import '../widgets/focus_ring.dart';
 
 /// Flagship Focus Studio screen:
@@ -302,25 +303,103 @@ class _FocusScreenState extends State<FocusScreen> {
           children: [
             // Live Interactive Daily Efficiency HUD Strip
             pulseStrip,
-            const SizedBox(height: 14),
-            // Sleek Segmented Preset Bar
-            presetPills,
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
 
-            // Isolated 1-second ValueListenableBuilder for ZERO-LAG Interactive Focus Dial
+            // Preset Duration Bar + Interactive Clock Face Switcher
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                presetPills,
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: fc.surface,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: fc.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final cf in [
+                        (ClockFaceStyle.auraBento, Icons.grid_view_rounded),
+                        (ClockFaceStyle.liquidRing, Icons.blur_circular_rounded),
+                        (ClockFaceStyle.flipClock, Icons.flip_rounded),
+                      ])
+                        GestureDetector(
+                          onTap: () => c.setClockFaceStyle(cf.$1),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: c.clockFaceStyle == cf.$1 ? fc.secondarySoft : Colors.transparent,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Icon(
+                              cf.$2,
+                              size: 16,
+                              color: c.clockFaceStyle == cf.$1 ? fc.secondary : fc.textMuted,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+
+            // Isolated 1-second ValueListenableBuilder for ZERO-LAG Interactive Focus Clock
             ValueListenableBuilder<TimerTickState>(
               valueListenable: c.timerNotifier,
               builder: (context, tick, _) {
                 final isBreak = tick.phase != FocusPhase.focus;
-                final phaseLabel = !isBreak
-                    ? (tick.isRunning ? c.s.deepFocusLabel : c.s.readyLabel)
-                    : c.s.breakLabel;
+                final timeText = tick.isInOvertime
+                    ? '+${AppController.formatTime(tick.overtimeSeconds)}'
+                    : AppController.formatTime(tick.secondsLeft);
+                final phaseLabel = tick.isInOvertime
+                    ? c.s.flowOvertimeActive
+                    : (!isBreak
+                        ? (tick.isRunning ? c.s.deepFocusLabel : c.s.readyLabel)
+                        : c.s.breakLabel);
 
-                return Column(
-                  children: [
-                    FocusRing(
+                final Widget clockWidget = switch (c.clockFaceStyle) {
+                  ClockFaceStyle.auraBento => AuraBentoFocusHero(
+                      key: const ValueKey('bento'),
+                      timeText: timeText,
+                      phaseLabel: phaseLabel,
+                      taskTitle: c.activeTask?.title ?? c.s.noActiveTask,
                       progress: tick.progress,
-                      timeText: AppController.formatTime(tick.secondsLeft),
+                      dailyScore: c.dailyFayeqScore,
+                      mutedAppsCount: c.mutedAppsCount,
+                      isRunning: tick.isRunning,
+                      isOvertime: tick.isInOvertime,
+                      primaryBtnLabel: tick.isInOvertime
+                          ? c.s.finishAndBreak
+                          : (tick.isRunning ? c.s.pauseFocus : c.s.startFocus),
+                      onTogglePlay: () {
+                        if (tick.isInOvertime) {
+                          c.endFocusSession(completed: true);
+                        } else {
+                          tick.isRunning ? c.pauseFocus() : c.startOrResumeFocus();
+                        }
+                      },
+                      onTapTask: _showTaskPicker,
+                      onTapShield: () => widget.onNavigateTab?.call(3),
+                    ),
+                  ClockFaceStyle.flipClock => MechanicalFlipClock(
+                      key: const ValueKey('flip'),
+                      timeText: timeText,
+                      phaseLabel: phaseLabel,
+                      progress: tick.progress,
+                      isRunning: tick.isRunning,
+                      onTap: () => tick.isRunning ? c.pauseFocus() : c.startOrResumeFocus(),
+                    ),
+                  ClockFaceStyle.liquidRing => FocusRing(
+                      key: const ValueKey('ring'),
+                      progress: tick.progress,
+                      timeText: timeText,
                       phaseLabel: phaseLabel,
                       isActive: tick.isRunning,
                       completedCycles: c.completedCycles,
@@ -330,7 +409,16 @@ class _FocusScreenState extends State<FocusScreen> {
                       onTap: () => tick.isRunning ? c.pauseFocus() : c.startOrResumeFocus(),
                       tapHint: tick.isRunning ? null : c.s.tapDialHint,
                     ),
-                    const SizedBox(height: 24),
+                };
+
+                return Column(
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 280),
+                      switchInCurve: Curves.easeOutCubic,
+                      child: clockWidget,
+                    ),
+                    const SizedBox(height: 18),
 
                     // Floating Active Objective Pill
                     InkWell(
@@ -436,14 +524,23 @@ class _FocusScreenState extends State<FocusScreen> {
                                   padding: const EdgeInsets.symmetric(vertical: 16),
                                   shape: const StadiumBorder(),
                                 ),
-                                onPressed: () =>
-                                    tick.isRunning ? c.pauseFocus() : c.startOrResumeFocus(),
+                                onPressed: () {
+                                  if (tick.isInOvertime) {
+                                    c.endFocusSession(completed: true);
+                                  } else {
+                                    tick.isRunning ? c.pauseFocus() : c.startOrResumeFocus();
+                                  }
+                                },
                                 icon: Icon(
-                                  tick.isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                  tick.isInOvertime
+                                      ? Icons.check_circle_rounded
+                                      : (tick.isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded),
                                   size: 22,
                                 ),
                                 label: Text(
-                                  tick.isRunning ? c.s.pauseFocus : c.s.startFocus,
+                                  tick.isInOvertime
+                                      ? c.s.finishAndBreak
+                                      : (tick.isRunning ? c.s.pauseFocus : c.s.startFocus),
                                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                                 ),
                               ),

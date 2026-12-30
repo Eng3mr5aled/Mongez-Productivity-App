@@ -103,6 +103,98 @@ class AnalyticsScreen extends StatelessWidget {
 
           const SizedBox(height: 16),
 
+          // Pin 3 Inspired Peak Deep-Work Hours Animated Bar Chart
+          Builder(
+            builder: (context) {
+              final periods = c.focusMinutesByPeriod;
+              final maxP = periods.values.fold<int>(1, (m, v) => v > m ? v : m);
+              final labels = [
+                ('morning', c.isArabic ? 'صباحاً' : 'Morning', const Color(0xFF4FC3F7)),
+                ('afternoon', c.isArabic ? 'ظهراً' : 'Afternoon', fc.accent),
+                ('evening', c.isArabic ? 'مساءً' : 'Evening', const Color(0xFF2CE5A7)),
+                ('night', c.isArabic ? 'ليلاً' : 'Night', fc.amber),
+              ];
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.auto_graph_rounded, size: 18, color: fc.accent),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              c.s.peakHoursTitle,
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        height: 118,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            for (final item in labels)
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      Directionality(
+                                        textDirection: TextDirection.ltr,
+                                        child: Text(
+                                          '${periods[item.$1] ?? 0}m',
+                                          style: TextStyle(
+                                            fontFamily: 'MongezMono',
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: item.$3,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 5),
+                                      AnimatedContainer(
+                                        duration: const Duration(milliseconds: 400),
+                                        curve: Curves.easeOutCubic,
+                                        height: 12 + ((periods[item.$1] ?? 0) / maxP) * 62,
+                                        width: double.infinity,
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                            colors: [item.$3, item.$3.withValues(alpha: 0.35)],
+                                          ),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        item.$2,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 11, color: fc.textMuted),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+
+          const SizedBox(height: 16),
+
           // Time by Engineering Tag/Project
           Card(
             child: Padding(

@@ -98,6 +98,8 @@ class MongezTimerActionReceiver : BroadcastReceiver() {
         const val ACTION_PAUSE = "com.mongez.mongez.ACTION_PAUSE"
         const val ACTION_RESUME = "com.mongez.mongez.ACTION_RESUME"
         const val ACTION_STOP = "com.mongez.mongez.ACTION_STOP"
+        const val ACTION_WIDGET_TOGGLE_TIMER = "com.mongez.mongez.ACTION_WIDGET_TOGGLE"
+        const val ACTION_WIDGET_COMPLETE_TOP_TASK = "com.mongez.mongez.ACTION_WIDGET_COMPLETE_TOP_TASK"
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -106,14 +108,28 @@ class MongezTimerActionReceiver : BroadcastReceiver() {
             ACTION_PAUSE -> "pause"
             ACTION_RESUME -> "resume"
             ACTION_STOP -> "stop"
+            ACTION_WIDGET_TOGGLE_TIMER -> "toggle_timer"
+            ACTION_WIDGET_COMPLETE_TOP_TASK -> "complete_top_task"
             else -> return
         }
-        MongezNativeStore.emitEventNow(
-            mapOf(
-                "type" to "notif_timer_action",
-                "action" to cmd
+        if (MongezNativeStore.eventSink != null) {
+            MongezNativeStore.emitEventNow(
+                mapOf(
+                    "type" to "notif_timer_action",
+                    "action" to cmd
+                )
             )
-        )
+        } else {
+            // Wake app gracefully if triggered from home widget while app was closed
+            val launch = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra("widget_action", cmd)
+            }
+            try {
+                context.startActivity(launch)
+            } catch (_: Exception) {
+            }
+        }
     }
 }
 
