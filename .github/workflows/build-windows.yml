@@ -1,0 +1,74 @@
+name: Build Windows 11 Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release tag to attach Mongez-Windows-x64.zip (e.g. v4.0.0)'
+        required: false
+        default: 'v4.0.0'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: mongez_app
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter (Stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Verify Flutter & Install Dependencies
+        run: |
+          flutter --version
+          flutter config --enable-windows-desktop
+          flutter pub get
+
+      - name: Analyze & Run Tests
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test -r expanded
+
+      - name: Build Windows 11 (x64) Release Bundle
+        run: flutter build windows --release
+
+      - name: Package Mongez-Windows-x64.zip
+        run: |
+          $releaseDir = "build\windows\x64\runner\Release"
+          $zipPath = "..\Mongez-Windows-x64.zip"
+          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+          Compress-Archive -Path "$releaseDir\*" -DestinationPath $zipPath -CompressionLevel Optimal
+          Get-Item $zipPath | Select-Object Name, Length
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mongez-Windows-x64
+          path: Mongez-Windows-x64.zip
+
+      - name: Attach Mongez-Windows-x64.zip to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.event.inputs.release_tag }}"
+          if (-not $tag -and "${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}"
+          }
+          if ($tag) {
+            Write-Host "Uploading Mongez-Windows-x64.zip to Release $tag ..."
+            gh release upload $tag "..\Mongez-Windows-x64.zip" --clobber
+          }

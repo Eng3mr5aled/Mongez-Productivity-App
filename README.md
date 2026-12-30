@@ -88,6 +88,11 @@ flowchart LR
 3. Open the **Phone Shield (`التحكم في الموبايل`)** tab to grant optional native permissions (Notification Access, DND, Usage Access, Appear on Top, Exact Alarms, Unrestricted Battery) with 1 tap each.
 4. Long-press your home screen → **Widgets → مُنجِز** to add any of the 4 shaped widgets.
 
+### Windows 11 (64-bit) Desktop App
+1. Download **`Mongez-Windows-x64.zip`** from the [Releases page](https://github.com/Eng3mr5aled/Mongez-Productivity-App/releases/tag/v4.0.0) (built automatically via GitHub Actions).
+2. Extract the folder and double-click **`mongez.exe`** — no Visual Studio or installation needed!
+3. When Windows Firewall prompts, allow access on **Private networks** so LAN Wi-Fi sync connects seamlessly with your Android Phone & Samsung Tab.
+
 ### Build From Source
 ```powershell
 # 1. Analyze & Run Unit + Responsive Widget Tests (Phone, Samsung Tab, Desktop)
