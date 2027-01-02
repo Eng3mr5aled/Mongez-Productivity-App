@@ -32,13 +32,25 @@ abstract final class MongezMotion {
 /// Unified v5.0 Type Scale (6 clean styles — zero arbitrary half-sizes, 14px+ body).
 abstract final class MongezTypography {
   static TextStyle display(Color color, {double size = 40}) => TextStyle(
-        fontFamily: 'MongezMono',
+        fontFamily: 'Anton',
         fontSize: size,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.8,
-        height: 1.1,
+        fontWeight: FontWeight.w400,
+        letterSpacing: 0.6,
+        height: 1.05,
         color: color,
         fontFeatures: const [FontFeature.tabularFigures()],
+      );
+
+  /// Editorial Display Header (v6.0): uses Anton for crisp condensed English headers,
+  /// and bold native Arabic display sans when [isArabic] is true (Mitigation D13).
+  static TextStyle editorialHeader(Color color, {required bool isArabic, double size = 22}) =>
+      TextStyle(
+        fontFamily: isArabic ? null : 'Anton',
+        fontSize: isArabic ? size * 0.90 : size,
+        fontWeight: isArabic ? FontWeight.w800 : FontWeight.w400,
+        letterSpacing: isArabic ? 0 : 0.6,
+        height: 1.15,
+        color: color,
       );
 
   static TextStyle headline(Color color) => TextStyle(

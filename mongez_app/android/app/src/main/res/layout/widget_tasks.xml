@@ -37,9 +37,10 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/widget_tasks_brand"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="مُنجِز · اليوم"
+            android:text="Mongez · Today"
             android:textColor="#E2D9FF"
             android:textSize="11sp" />
     </LinearLayout>

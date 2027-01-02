@@ -3,18 +3,37 @@ package com.mongez.mongez
 import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Log
 
 /**
- * Real Android NotificationListenerService:
- * 1. Captures messages from user-selected VIP WhatsApp chats into Mongez's built-in viewer
- *    (and caches Android's RemoteInput action so the user can reply without opening WhatsApp!).
- * 2. Intercepts, silences, cancels, and quarantines notifications from muted packages.
+ * Real Android NotificationListenerService (v6.0):
+ * 1. Captures messages from VIP WhatsApp chats & groups into Mongez's viewer + caches RemoteInput.
+ * 2. Honors per-chat/group `waUpperPassThroughChats` independently (Mitigation D10):
+ *    - Allowed chats/groups stay natively visible in Samsung's upper notification shade!
+ *    - Never cancels WhatsApp FLAG_GROUP_SUMMARY while any pass-through chat/group is active.
+ *    - Uses normalized exact / word-boundary matching to prevent false-positive substring matches.
+ * 3. Intercepts, silences, and quarantines notifications from muted packages.
  */
 class MongezNotificationListenerService : NotificationListenerService() {
 
+    companion object {
+        private const val TAG = "MongezNotifListener"
+
+        fun matchesChatName(rawTitle: String, cleanChat: String, rule: String): Boolean {
+            val target = rule.trim().lowercase()
+            if (target.isEmpty()) return false
+            val normClean = cleanChat.trim().lowercase()
+            val normRaw = rawTitle.trim().lowercase()
+            if (normClean == target || normRaw == target) return true
+            // Word-boundary match so "Ali" never accidentally matches "Khalid"
+            val escaped = Regex.escape(target)
+            val pattern = Regex("(^|[\\s:()\\-·])$escaped($|[\\s:()\\-·])")
+            return pattern.containsMatchIn(normClean) || pattern.containsMatchIn(normRaw)
+        }
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
-        // Auto-discover active WhatsApp chats & groups already sitting in the notification shade!
         try {
             activeNotifications?.forEach { sbn ->
                 val pkg = sbn?.packageName ?: return@forEach
@@ -26,7 +45,8 @@ class MongezNotificationListenerService : NotificationListenerService() {
                     }
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "onListenerConnected scan failed: ${e.message}")
         }
     }
 
@@ -44,13 +64,15 @@ class MongezNotificationListenerService : NotificationListenerService() {
         val text = extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()
             ?: extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
 
-        // 1. Check VIP WhatsApp Chats Reader (works for WhatsApp & WhatsApp Business)
         val isWhatsApp = pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b"
-        if (isWhatsApp && title.isNotEmpty() && text.isNotEmpty()) {
-            // Skip WhatsApp summary notifications like "5 messages from 2 chats"
+        val passThroughChats = MongezNativeStore.getWaUpperPassThroughChats(applicationContext)
+
+        if (isWhatsApp) {
             val isSummary = (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0
-            if (!isSummary) {
-                // Always record the chat/group title for 1-tap selection inside Mongez!
+            // Mitigation D10: Never cancel WhatsApp's group summary when any upper pass-through rule exists!
+            if (isSummary) {
+                if (passThroughChats.isNotEmpty()) return
+            } else if (title.isNotEmpty() && text.isNotEmpty()) {
                 MongezNativeStore.recordRecentWaChat(applicationContext, title)
                 val cleanChat = MongezNativeStore.cleanWaChatTitle(title)
                 val senderName = if (title.contains(':')) {
@@ -60,11 +82,10 @@ class MongezNotificationListenerService : NotificationListenerService() {
                 }
 
                 val watchedChats = MongezNativeStore.getWaVipChats(applicationContext)
-                val matchedChat = watchedChats.firstOrNull { w ->
-                    val clean = w.trim().lowercase()
-                    clean.isNotEmpty() && (title.lowercase().contains(clean) || cleanChat.lowercase().contains(clean))
-                }
-                if (matchedChat != null) {
+                val isUpperAllowed = passThroughChats.any { matchesChatName(title, cleanChat, it) }
+                val isWatchedVip = watchedChats.any { matchesChatName(title, cleanChat, it) }
+
+                if (isUpperAllowed || isWatchedVip) {
                     var canReply = false
                     sbn.notification?.actions?.forEach { action ->
                         val remoteInput = action.remoteInputs?.firstOrNull()
@@ -85,12 +106,13 @@ class MongezNotificationListenerService : NotificationListenerService() {
                         "receivedAt" to sbn.postTime
                     )
                     MongezNativeStore.emitOrQueueWaMessage(applicationContext, waPayload)
-                    // If WhatsApp itself is muted during focus, cancel the noisy banner
-                    // while still displaying the message calmly inside Mongez!
-                    if (MongezNativeStore.getMutedPackages(applicationContext).contains(pkg)) {
+
+                    // Only cancel the upper banner if user did NOT enable Upper Shade Pass-Through!
+                    if (!isUpperAllowed && MongezNativeStore.getMutedPackages(applicationContext).contains(pkg)) {
                         try {
                             cancelNotification(sbn.key)
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
+                            Log.w(TAG, "cancelNotification failed: ${e.message}")
                         }
                     }
                     return
@@ -102,7 +124,6 @@ class MongezNotificationListenerService : NotificationListenerService() {
         val muted = MongezNativeStore.getMutedPackages(applicationContext)
         if (!muted.contains(pkg)) return
 
-        // Check VIP keyword/contact bypass
         val combined = "$title $text".lowercase()
         val vipKeywords = MongezNativeStore.getVipKeywords(applicationContext)
         for (kw in vipKeywords) {
@@ -121,7 +142,8 @@ class MongezNotificationListenerService : NotificationListenerService() {
 
         try {
             cancelNotification(sbn.key)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "cancelNotification failed: ${e.message}")
         }
 
         val payload = mapOf<String, Any>(

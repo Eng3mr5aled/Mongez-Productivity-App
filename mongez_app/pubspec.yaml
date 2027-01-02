@@ -1,7 +1,7 @@
 name: mongez
 description: "Mongez (مُنجِز) — Multi-device engineering productivity, Pomodoro, Samsung Notes bridge, and remote Android phone control."
 publish_to: 'none'
-version: 5.0.0+6
+version: 6.0.0+7
 
 environment:
   sdk: '>=3.7.0 <4.0.0'
@@ -18,6 +18,7 @@ dependencies:
   path_provider: ^2.1.5
   path: ^1.9.1
   crypto: ^3.0.6
+  cryptography: ^2.7.0
   qr_flutter: ^4.1.0
   audioplayers: ^6.1.0
   url_launcher: ^6.3.1
@@ -40,3 +41,7 @@ flutter:
           weight: 500
         - asset: assets/fonts/RobotoMono-Bold.ttf
           weight: 700
+    - family: Anton
+      fonts:
+        - asset: assets/fonts/Anton-Regular.ttf
+          weight: 400

@@ -380,20 +380,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             child: SegmentedButton<LiveDropStyle>(
                               segments: [
                                 ButtonSegment(
-                                  value: LiveDropStyle.liquidDroplet,
-                                  label: Text(c.s.dropDroplet, style: const TextStyle(fontSize: 11.5)),
+                                  value: LiveDropStyle.mediaCard,
+                                  label: Text(c.isArabic ? 'كارت One UI' : 'One UI Card', style: const TextStyle(fontSize: 11)),
                                 ),
                                 ButtonSegment(
                                   value: LiveDropStyle.auraPill,
-                                  label: Text(c.s.dropAuraPill, style: const TextStyle(fontSize: 11.5)),
+                                  label: Text(c.s.dropAuraPill, style: const TextStyle(fontSize: 11)),
                                 ),
                                 ButtonSegment(
                                   value: LiveDropStyle.bottomDome,
-                                  label: Text(c.s.dropBottomDome, style: const TextStyle(fontSize: 11.5)),
+                                  label: Text(c.s.dropBottomDome, style: const TextStyle(fontSize: 11)),
                                 ),
                               ],
-                              selected: {c.liveDropStyle},
+                              selected: {
+                                c.liveDropStyle == LiveDropStyle.liquidDroplet
+                                    ? LiveDropStyle.mediaCard
+                                    : c.liveDropStyle
+                              },
                               onSelectionChanged: (s) => c.setLiveDropStyle(s.first),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Material(
+                            color: fc.surfaceSub,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(fc.radiusSm),
+                              side: BorderSide(color: fc.border),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: SwitchListTile(
+                              dense: true,
+                              title: Text(
+                                c.isArabic ? 'نغمة هادئة عند انتهاء البريك (بدون رنين مستمر)' : 'Gentle Chime After Break (Never Stuck)',
+                                style: MongezTypography.body(fc.textPrimary, weight: FontWeight.w600),
+                              ),
+                              value: c.breakAlarmGentleChime,
+                              onChanged: c.setBreakAlarmGentleChime,
                             ),
                           ),
                         ],

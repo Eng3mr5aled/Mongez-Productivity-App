@@ -185,9 +185,11 @@ class AppController extends ChangeNotifier {
   AppVisualStyle visualStyle = AppVisualStyle.obsidian;
   ClockFaceStyle clockFaceStyle = ClockFaceStyle.auraBento;
   bool liveDropEnabled = true;
-  LiveDropStyle liveDropStyle = LiveDropStyle.bottomDome;
+  LiveDropStyle liveDropStyle = LiveDropStyle.mediaCard;
   bool flowOvertimeEnabled = false;
   int overtimeSeconds = 0;
+  int completionBurstCounter = 0;
+  int lastCompletedMinutes = 50;
   AccentColorPreset accentPreset = AccentColorPreset.styleDefault;
   CornerStyle? cornerStyle;
   double textScale = 1.0;
@@ -217,11 +219,13 @@ class AppController extends ChangeNotifier {
   List<ExamPlanItem> examPlans = [];
   Map<String, SyncTombstone> tombstones = {};
   List<String> waVipChats = ['ماما', 'بابا', 'Mom', 'Dad'];
+  List<String> waUpperPassThroughChats = [];
   List<String> recentWaChats = [];
   List<WhatsAppVipMessage> waMessages = [];
 
   // Pomodoro Alarm & Audio Settings
   bool alarmEnabled = true;
+  bool breakAlarmGentleChime = true;
   bool alarmVibrate = true;
   AlarmTone alarmTone = AlarmTone.zenBell;
   bool isAlarmRinging = false;
@@ -375,8 +379,8 @@ class AppController extends ChangeNotifier {
     );
     liveDropEnabled = (settings['live_drop_enabled'] ?? '1') == '1';
     liveDropStyle = LiveDropStyle.values.firstWhere(
-      (d) => d.name == (settings['live_drop_style'] ?? 'bottomDome'),
-      orElse: () => LiveDropStyle.bottomDome,
+      (d) => d.name == (settings['live_drop_style'] ?? 'mediaCard'),
+      orElse: () => LiveDropStyle.mediaCard,
     );
     flowOvertimeEnabled = (settings['flow_overtime_enabled'] ?? '0') == '1';
     accentPreset = AccentColorPreset.values.firstWhere(
@@ -403,12 +407,21 @@ class AppController extends ChangeNotifier {
           .where((e) => e.isNotEmpty)
           .toList();
     }
+    final savedWaUpper = settings['wa_upper_passthrough'];
+    if (savedWaUpper != null) {
+      waUpperPassThroughChats = savedWaUpper
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
     dndDuringFocus = (settings['dnd_during_focus'] ?? '1') == '1';
     antiPickupDuringFocus = (settings['anti_pickup_during_focus'] ?? '1') == '1';
     autoStartBreak = (settings['auto_start_break'] ?? '1') == '1';
     autoStartNextFocus = (settings['auto_start_next_focus'] ?? '1') == '1';
     autoSpotifyOnFocus = (settings['auto_spotify_on_focus'] ?? '0') == '1';
     alarmEnabled = (settings['alarm_enabled'] ?? '1') == '1';
+    breakAlarmGentleChime = (settings['break_alarm_gentle'] ?? '1') == '1';
     alarmVibrate = (settings['alarm_vibrate'] ?? '1') == '1';
     alarmTone = AlarmTone.values.firstWhere(
       (t) => t.name == (settings['alarm_tone'] ?? 'zenBell'),
@@ -557,6 +570,8 @@ class AppController extends ChangeNotifier {
     _syncAppearanceNotifier();
     notifyListeners();
     unawaited(db.setSetting('lang', code));
+    // Immediately refresh all 6 Android Home Widgets to match the new EN/AR language!
+    unawaited(_syncHomeWidgets());
   }
 
   Future<void> toggleLanguage() => setLanguage(langCode == 'ar' ? 'en' : 'ar');

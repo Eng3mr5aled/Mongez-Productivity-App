@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 import 'app.dart';
+import 'core/utils/mongez_logger.dart';
 import 'state/app_controller.dart';
 
 Future<void> main() async {
@@ -20,7 +21,9 @@ Future<void> main() async {
         await windowManager.show();
         await windowManager.focus();
       });
-    } catch (_) {}
+    } catch (e) {
+      MongezLogger.warn('Window', 'Windows window_manager init failed: $e');
+    }
   }
 
   final controller = AppController();

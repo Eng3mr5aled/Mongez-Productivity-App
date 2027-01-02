@@ -95,13 +95,17 @@ class MainActivity : FlutterActivity() {
                             mainHandler.post { result.success(apps) }
                         }
                     }
+                    "getOrCreateMasterKey" -> {
+                        result.success(getOrCreateKeystoreMasterKey())
+                    }
                     "setShieldRules" -> {
                         val muted = (call.argument<List<String>>("mutedPackages") ?: emptyList()).toSet()
                         val vips = (call.argument<List<String>>("vipKeywords") ?: emptyList()).toSet()
                         val waVips = (call.argument<List<String>>("waVipChats") ?: emptyList()).toSet()
+                        val waUpper = (call.argument<List<String>>("waUpperPassThroughChats") ?: emptyList()).toSet()
                         val focusActive = call.argument<Boolean>("focusActive") ?: false
                         val antiPickup = call.argument<Boolean>("antiPickupEnabled") ?: true
-                        MongezNativeStore.saveRules(this, muted, vips, waVips, focusActive, antiPickup)
+                        MongezNativeStore.saveRules(this, muted, vips, waVips, focusActive, antiPickup, waUpper)
                         result.success(true)
                     }
                     "setDndEnabled" -> {
@@ -139,10 +143,14 @@ class MainActivity : FlutterActivity() {
                         val nextExamTotal = call.argument<Int>("nextExamTotal") ?: 0
                         val rainActive = call.argument<Boolean>("rainActive") ?: false
                         val dndActive = call.argument<Boolean>("dndActive") ?: false
+                        val langCode = call.argument<String>("langCode") ?: "ar"
+                        val endEpochMs = (call.argument<Number>("endEpochMs") ?: 0L).toLong()
+                        val overtimeSeconds = call.argument<Int>("overtimeSeconds") ?: 0
                         MongezNativeStore.saveWidgetSnapshot(
                             this, timerText, phaseLabel, activeTask, tasks, doneCount, totalCount,
                             isRunning, progressPct, streakDays, deepMinutes, mutedCount, latestVip, weekMask,
-                            nextExamTitle, nextExamDays, nextExamDone, nextExamTotal, rainActive, dndActive
+                            nextExamTitle, nextExamDays, nextExamDone, nextExamTotal, rainActive, dndActive,
+                            langCode, endEpochMs, overtimeSeconds
                         )
                         result.success(true)
                     }
@@ -334,88 +342,70 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun startNativeAlarm(useSystemRingtone: Boolean, vibrate: Boolean, title: String, body: String) {
-        stopNativeAlarm()
-        try {
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val openIntent = Intent(this, MainActivity::class.java)
-            val pending = PendingIntent.getActivity(
-                this,
-                7,
-                openIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val notif = NotificationCompat.Builder(this, ALARM_CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setAutoCancel(true)
-                .setContentIntent(pending)
-                .build()
-            nm.notify(ALARM_NOTIF_ID, notif)
-        } catch (_: Exception) {
-        }
-
-        if (useSystemRingtone) {
-            try {
-                val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                val ring = RingtoneManager.getRingtone(applicationContext, alarmUri)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) ring.isLooping = true
-                ring.audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-                ring.play()
-                activeRingtone = ring
-            } catch (_: Exception) {
+    private fun getOrCreateKeystoreMasterKey(): String? {
+        return try {
+            val prefs = applicationContext.getSharedPreferences("mongez_keystore_dek", Context.MODE_PRIVATE)
+            val alias = "mongez_sql_dek_wrap_v1"
+            val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (!ks.containsAlias(alias)) {
+                val gen = javax.crypto.KeyGenerator.getInstance(
+                    android.security.keystore.KeyProperties.KEY_ALGORITHM_AES,
+                    "AndroidKeyStore"
+                )
+                gen.init(
+                    android.security.keystore.KeyGenParameterSpec.Builder(
+                        alias,
+                        android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or
+                            android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+                    )
+                        .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .setKeySize(256)
+                        .build()
+                )
+                gen.generateKey()
             }
-        }
-
-        if (vibrate) {
-            try {
-                val pattern = longArrayOf(0, 420, 220, 420, 220, 620, 500)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-                    vm.defaultVibrator.vibrate(VibrationEffect.createWaveform(pattern, 0))
-                } else {
-                    @Suppress("DEPRECATION")
-                    val vib = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        vib.vibrate(VibrationEffect.createWaveform(pattern, 0))
-                    } else {
-                        @Suppress("DEPRECATION")
-                        vib.vibrate(pattern, 0)
-                    }
-                }
-            } catch (_: Exception) {
+            val wrapKey = ks.getKey(alias, null) as javax.crypto.SecretKey
+            val existingIv = prefs.getString("dek_iv", null)
+            val existingCt = prefs.getString("dek_ct", null)
+            if (existingIv != null && existingCt != null) {
+                val iv = android.util.Base64.decode(existingIv, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP)
+                val ct = android.util.Base64.decode(existingCt, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP)
+                val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(javax.crypto.Cipher.DECRYPT_MODE, wrapKey, javax.crypto.spec.GCMParameterSpec(128, iv))
+                val dek = cipher.doFinal(ct)
+                android.util.Base64.encodeToString(dek, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP)
+            } else {
+                val dek = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+                val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, wrapKey)
+                val ct = cipher.doFinal(dek)
+                val iv = cipher.iv
+                prefs.edit()
+                    .putString("dek_iv", android.util.Base64.encodeToString(iv, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP))
+                    .putString("dek_ct", android.util.Base64.encodeToString(ct, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP))
+                    .apply()
+                android.util.Base64.encodeToString(dek, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP)
             }
+        } catch (e: Exception) {
+            android.util.Log.w("MongezKeystore", "Master key error: ${e.message}")
+            null
         }
     }
 
+    private fun startNativeAlarm(useSystemRingtone: Boolean, vibrate: Boolean, title: String, body: String) {
+        MongezAlarmPlayer.start(
+            context = applicationContext,
+            useSystemRingtone = useSystemRingtone,
+            vibrate = vibrate,
+            title = title,
+            body = body,
+            autoStopMs = 20_000L
+        )
+    }
+
     private fun stopNativeAlarm() {
-        try {
-            activeRingtone?.stop()
-            activeRingtone = null
-        } catch (_: Exception) {
-        }
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-                vm.defaultVibrator.cancel()
-            } else {
-                @Suppress("DEPRECATION")
-                (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).cancel()
-            }
-        } catch (_: Exception) {
-        }
-        try {
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.cancel(ALARM_NOTIF_ID)
-        } catch (_: Exception) {
-        }
+        MongezAlarmPlayer.stop(applicationContext)
     }
 
     private fun getDeviceStatus(): Map<String, Any> {

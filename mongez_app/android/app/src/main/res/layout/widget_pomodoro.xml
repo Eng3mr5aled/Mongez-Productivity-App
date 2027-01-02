@@ -32,6 +32,19 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <!-- Live 1-second Native Android Chronometer (visible while running!) -->
+            <Chronometer
+                android:id="@+id/widget_timer_chrono"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:countDown="true"
+                android:fontFamily="monospace"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="26sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <!-- Static Readout (visible when paused, idle, or in Flow Overtime) -->
             <TextView
                 android:id="@+id/widget_timer_text"
                 android:layout_width="wrap_content"
@@ -65,7 +78,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="مُنجِز · اضغط للتركيز"
+            android:text="Mongez · Tap to focus"
             android:textColor="@color/widget_text_muted"
             android:textSize="12sp"
             android:textStyle="bold" />

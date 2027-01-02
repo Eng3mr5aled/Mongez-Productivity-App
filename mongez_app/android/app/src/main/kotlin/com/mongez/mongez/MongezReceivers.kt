@@ -102,10 +102,28 @@ class MongezTimerActionReceiver : BroadcastReceiver() {
         const val ACTION_WIDGET_COMPLETE_TOP_TASK = "com.mongez.mongez.ACTION_WIDGET_COMPLETE_TOP_TASK"
         const val ACTION_WIDGET_TOGGLE_RAIN = "com.mongez.mongez.ACTION_WIDGET_TOGGLE_RAIN"
         const val ACTION_WIDGET_TOGGLE_DND = "com.mongez.mongez.ACTION_WIDGET_TOGGLE_DND"
+        const val ACTION_STOP_ALARM = "com.mongez.mongez.ACTION_STOP_ALARM"
+        const val ACTION_EXTEND_5 = "com.mongez.mongez.ACTION_EXTEND_5"
+        const val ACTION_REDUCE_5 = "com.mongez.mongez.ACTION_REDUCE_5"
+        const val ACTION_RESET_TIMER = "com.mongez.mongez.ACTION_RESET_TIMER"
+        const val ACTION_WIDGET_REFRESH_AT_END = "com.mongez.mongez.ACTION_WIDGET_REFRESH_AT_END"
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
         val act = intent?.action ?: return
+        if (act == ACTION_STOP_ALARM) {
+            MongezAlarmPlayer.stop(context)
+            if (MongezNativeStore.eventSink != null) {
+                MongezNativeStore.emitEventNow(
+                    mapOf("type" to "notif_timer_action", "action" to "stop_alarm")
+                )
+            }
+            return
+        }
+        if (act == ACTION_WIDGET_REFRESH_AT_END) {
+            MongezWidgetUpdater.refreshAll(context)
+            return
+        }
         val cmd = when (act) {
             ACTION_PAUSE -> "pause"
             ACTION_RESUME -> "resume"
@@ -114,6 +132,9 @@ class MongezTimerActionReceiver : BroadcastReceiver() {
             ACTION_WIDGET_COMPLETE_TOP_TASK -> "complete_top_task"
             ACTION_WIDGET_TOGGLE_RAIN -> "toggle_rain"
             ACTION_WIDGET_TOGGLE_DND -> "toggle_dnd"
+            ACTION_EXTEND_5 -> "extend_5"
+            ACTION_REDUCE_5 -> "reduce_5"
+            ACTION_RESET_TIMER -> "reset_timer"
             else -> return
         }
         if (MongezNativeStore.eventSink != null) {

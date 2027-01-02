@@ -19,6 +19,7 @@ object MongezNativeStore {
     private const val KEY_MUTED_PACKAGES = "muted_packages"
     private const val KEY_VIP_KEYWORDS = "vip_keywords"
     private const val KEY_WA_VIP_CHATS = "wa_vip_chats"
+    private const val KEY_WA_UPPER_PASSTHROUGH = "wa_upper_passthrough"
     private const val KEY_FOCUS_ACTIVE = "focus_active"
     private const val KEY_ANTI_PICKUP = "anti_pickup"
     private const val KEY_PENDING_QUARANTINE = "pending_quarantine_json"
@@ -45,6 +46,9 @@ object MongezNativeStore {
     private const val KEY_W_EXAM_TOTAL = "w_exam_total"
     private const val KEY_W_RAIN_ACTIVE = "w_rain_active"
     private const val KEY_W_DND_ACTIVE = "w_dnd_active"
+    private const val KEY_W_LANG_CODE = "w_lang_code"
+    private const val KEY_W_END_EPOCH_MS = "w_end_epoch_ms"
+    private const val KEY_W_OVERTIME_SECS = "w_overtime_secs"
     private const val KEY_SAVED_ALARMS = "saved_daily_alarms_json"
     private const val KEY_RECENT_WA_CHATS = "recent_wa_chats_json"
 
@@ -67,16 +71,21 @@ object MongezNativeStore {
         vipKeywords: Set<String>,
         waVipChats: Set<String>,
         focusActive: Boolean,
-        antiPickupEnabled: Boolean
+        antiPickupEnabled: Boolean,
+        waUpperPassThroughChats: Set<String> = emptySet()
     ) {
         prefs(context).edit()
             .putStringSet(KEY_MUTED_PACKAGES, mutedPackages)
             .putStringSet(KEY_VIP_KEYWORDS, vipKeywords)
             .putStringSet(KEY_WA_VIP_CHATS, waVipChats)
+            .putStringSet(KEY_WA_UPPER_PASSTHROUGH, waUpperPassThroughChats)
             .putBoolean(KEY_FOCUS_ACTIVE, focusActive)
             .putBoolean(KEY_ANTI_PICKUP, antiPickupEnabled)
             .apply()
     }
+
+    fun getWaUpperPassThroughChats(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_WA_UPPER_PASSTHROUGH, emptySet()) ?: emptySet()
 
     fun getMutedPackages(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_MUTED_PACKAGES, emptySet()) ?: emptySet()
@@ -113,7 +122,10 @@ object MongezNativeStore {
         nextExamDone: Int = 0,
         nextExamTotal: Int = 0,
         rainActive: Boolean = false,
-        dndActive: Boolean = false
+        dndActive: Boolean = false,
+        langCode: String = "ar",
+        endEpochMs: Long = 0L,
+        overtimeSeconds: Int = 0
     ) {
         val arr = JSONArray()
         for (t in tasks.take(4)) arr.put(t)
@@ -137,9 +149,21 @@ object MongezNativeStore {
             .putInt(KEY_W_EXAM_TOTAL, nextExamTotal)
             .putBoolean(KEY_W_RAIN_ACTIVE, rainActive)
             .putBoolean(KEY_W_DND_ACTIVE, dndActive)
+            .putString(KEY_W_LANG_CODE, langCode)
+            .putLong(KEY_W_END_EPOCH_MS, endEpochMs)
+            .putInt(KEY_W_OVERTIME_SECS, overtimeSeconds)
             .apply()
         MongezWidgetUpdater.refreshAll(context)
     }
+
+    fun getWidgetLang(context: Context): String =
+        prefs(context).getString(KEY_W_LANG_CODE, "ar") ?: "ar"
+
+    fun getWidgetEndEpochMs(context: Context): Long =
+        prefs(context).getLong(KEY_W_END_EPOCH_MS, 0L)
+
+    fun getWidgetOvertimeSecs(context: Context): Int =
+        prefs(context).getInt(KEY_W_OVERTIME_SECS, 0)
 
     fun getWidgetExamTitle(context: Context): String =
         prefs(context).getString(KEY_W_EXAM_TITLE, "") ?: ""

@@ -222,6 +222,9 @@ extension TimerControllerModule on AppController {
       nextExamTotal: nextExam?.totalChapters ?? 0,
       rainActive: soundService.current != FocusSoundscape.off,
       dndActive: remotePhoneDnd,
+      langCode: langCode,
+      endEpochMs: _sessionEndEpochMs ?? 0,
+      overtimeSeconds: overtimeSeconds,
     );
   }
 
@@ -310,6 +313,53 @@ extension TimerControllerModule on AppController {
     if (broadcast) _broadcastTimerState();
   }
 
+  /// Reduces remaining focus time by 5 minutes, clamped safely >= 60s (Mitigation D12).
+  Future<void> reduceFiveMinutes({bool broadcast = true}) async {
+    HapticFeedback.selectionClick();
+    final nextSecs = (secondsLeft - 5 * 60).clamp(60, totalSeconds);
+    final delta = secondsLeft - nextSecs;
+    if (delta <= 0) return;
+    secondsLeft = nextSecs;
+    if (isTimerRunning && _sessionEndEpochMs != null) {
+      _sessionEndEpochMs = _sessionEndEpochMs! - (delta * 1000);
+      unawaited(_persistActiveTimerState());
+    }
+    _syncTimerNotifier();
+    if (androidBridge.isSupported) {
+      if (isTimerRunning) {
+        unawaited(_pushForegroundNotification(active: true));
+        unawaited(_pushLiveDropOverlay(active: true));
+      }
+      unawaited(_syncHomeWidgets());
+    }
+    if (broadcast) _broadcastTimerState();
+  }
+
+  Future<void> resetCurrentTimer({bool broadcast = true}) async {
+    HapticFeedback.lightImpact();
+    await stopAlarm();
+    _tickTimer?.cancel();
+    isTimerRunning = false;
+    overtimeSeconds = 0;
+    _sessionEndEpochMs = null;
+    totalSeconds = (focusPhase == FocusPhase.focus
+            ? activeProfile.focusMinutes
+            : (focusPhase == FocusPhase.longBreak
+                ? activeProfile.longBreakMinutes
+                : activeProfile.shortBreakMinutes)) *
+        60;
+    secondsLeft = totalSeconds;
+    _syncTimerNotifier();
+    unawaited(_persistActiveTimerState());
+    if (androidBridge.isSupported) {
+      unawaited(_pushForegroundNotification(active: false));
+      unawaited(_pushLiveDropOverlay(active: false));
+      unawaited(_syncHomeWidgets());
+    }
+    if (broadcast) _broadcastTimerState();
+    _notify();
+  }
+
   Future<void> endFocusSession({
     String interruptionReason = '',
     bool completed = false,
@@ -358,6 +408,8 @@ extension TimerControllerModule on AppController {
 
     if (wasCompleted && wasFocus) {
       completedCycles++;
+      lastCompletedMinutes = (elapsed / 60).round().clamp(1, 240);
+      completionBurstCounter++;
       final isLong = completedCycles % activeProfile.cyclesBeforeLongBreak == 0;
       focusPhase = isLong ? FocusPhase.longBreak : FocusPhase.shortBreak;
       totalSeconds =
@@ -367,10 +419,10 @@ extension TimerControllerModule on AppController {
         unawaited(mediaControl.sendMediaPlayPause(forcePlay: false));
       }
       if (alarmEnabled) {
-        unawaited(triggerAlarm(
+        await triggerAlarm(
           headline: s.alarmFocusDoneTitle,
           detail: s.alarmFocusDoneBody,
-        ));
+        );
       } else {
         unawaited(soundService.playCompletionChime());
       }
@@ -385,13 +437,18 @@ extension TimerControllerModule on AppController {
       focusPhase = FocusPhase.focus;
       totalSeconds = activeProfile.focusMinutes * 60;
       secondsLeft = totalSeconds;
-      if (alarmEnabled) {
-        unawaited(triggerAlarm(
+      // Fix Alarm-After-Break Race (Bug B1 & Mitigation D8):
+      // Stop any lingering ringtone first, then play a clean gentle chime by default
+      // (or full alarm ONLY if breakAlarmGentleChime == false & autoStartNextFocus == false).
+      await stopAlarm();
+      if (alarmEnabled && !breakAlarmGentleChime && !autoStartNextFocus) {
+        await triggerAlarm(
           headline: s.alarmBreakDoneTitle,
           detail: s.alarmBreakDoneBody,
-        ));
+        );
       } else {
         unawaited(soundService.playCompletionChime());
+        showBanner(s.alarmBreakDoneTitle);
       }
       if (autoStartNextFocus) {
         _syncTimerNotifier();
@@ -402,6 +459,7 @@ extension TimerControllerModule on AppController {
         return;
       }
     } else {
+      await stopAlarm();
       focusPhase = FocusPhase.focus;
       totalSeconds = activeProfile.focusMinutes * 60;
       secondsLeft = totalSeconds;
@@ -445,6 +503,12 @@ extension TimerControllerModule on AppController {
     alarmEnabled = v;
     _notify();
     unawaited(db.setSetting('alarm_enabled', v ? '1' : '0'));
+  }
+
+  Future<void> setBreakAlarmGentleChime(bool v) async {
+    breakAlarmGentleChime = v;
+    _notify();
+    unawaited(db.setSetting('break_alarm_gentle', v ? '1' : '0'));
   }
 
   Future<void> setAlarmVibrate(bool v) async {

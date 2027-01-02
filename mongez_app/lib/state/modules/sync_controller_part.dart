@@ -466,6 +466,16 @@ extension SyncControllerModule on AppController {
         }
         break;
 
+      case 'wa_upper_passthrough_sync':
+        final list = (p['chats'] as List?)?.map((e) => e.toString()).toList();
+        if (list != null) {
+          waUpperPassThroughChats = list;
+          _notify();
+          unawaited(db.setSetting('wa_upper_passthrough', waUpperPassThroughChats.join(', ')));
+          unawaited(_pushRulesToAndroidNative());
+        }
+        break;
+
       case 'wa_remote_reply':
         final chat = (p['chatName'] as String?) ?? '';
         final txt = (p['text'] as String?) ?? '';

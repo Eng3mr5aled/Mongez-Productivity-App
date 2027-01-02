@@ -188,9 +188,35 @@ extension ShieldControllerModule on AppController {
       mutedPackages: muted,
       vipKeywords: vips,
       waVipChats: waVipChats,
+      waUpperPassThroughChats: waUpperPassThroughChats,
       focusActive: isTimerRunning && focusPhase == FocusPhase.focus,
       antiPickupEnabled: antiPickupDuringFocus,
     );
+  }
+
+  List<ManagedApp> get vipApps => managedApps.where((a) => a.isVip).toList();
+
+  bool isWaUpperPassThrough(String chatName) {
+    final norm = chatName.trim().toLowerCase();
+    return waUpperPassThroughChats.any((c) => c.trim().toLowerCase() == norm);
+  }
+
+  Future<void> toggleWaUpperPassThrough(String chatName, {bool broadcast = true}) async {
+    final trimmed = chatName.trim();
+    if (trimmed.isEmpty) return;
+    if (isWaUpperPassThrough(trimmed)) {
+      waUpperPassThroughChats = waUpperPassThroughChats
+          .where((c) => c.trim().toLowerCase() != trimmed.toLowerCase())
+          .toList();
+    } else {
+      waUpperPassThroughChats = [...waUpperPassThroughChats, trimmed];
+    }
+    _notify();
+    unawaited(db.setSetting('wa_upper_passthrough', waUpperPassThroughChats.join(', ')));
+    unawaited(_pushRulesToAndroidNative());
+    if (broadcast) {
+      unawaited(_broadcast('wa_upper_passthrough_sync', {'chats': waUpperPassThroughChats}));
+    }
   }
 
   // ---------- VIP WhatsApp Chats (Read & Reply Inside Mongez) ----------
@@ -226,11 +252,16 @@ extension ShieldControllerModule on AppController {
 
   Future<void> removeWaVipChat(String name, {bool broadcast = true}) async {
     waVipChats = waVipChats.where((c) => c != name).toList();
+    waUpperPassThroughChats = waUpperPassThroughChats
+        .where((c) => c.trim().toLowerCase() != name.trim().toLowerCase())
+        .toList();
     _notify();
     unawaited(db.setSetting('wa_vip_chats', waVipChats.join(', ')));
+    unawaited(db.setSetting('wa_upper_passthrough', waUpperPassThroughChats.join(', ')));
     unawaited(_pushRulesToAndroidNative());
     if (broadcast) {
       unawaited(_broadcast('wa_vip_chats_sync', {'chats': waVipChats}));
+      unawaited(_broadcast('wa_upper_passthrough_sync', {'chats': waUpperPassThroughChats}));
     }
   }
 
@@ -305,6 +336,15 @@ extension ShieldControllerModule on AppController {
         break;
       case 'extend_5':
         unawaited(extendFiveMinutes());
+        break;
+      case 'reduce_5':
+        unawaited(reduceFiveMinutes());
+        break;
+      case 'reset_timer':
+        unawaited(resetCurrentTimer());
+        break;
+      case 'stop_alarm':
+        unawaited(stopAlarm());
         break;
       case 'toggle_timer':
         if (isTimerRunning) {

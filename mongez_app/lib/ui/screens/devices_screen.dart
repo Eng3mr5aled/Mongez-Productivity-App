@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/design_tokens.dart';
+import '../../core/utils/aes_gcm.dart';
 import '../../data/models/models.dart';
 import '../../state/app_controller.dart';
 
@@ -513,7 +514,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
                                       ),
                                       Text(
                                         '${d.host}:${d.port} · ${c.onlineDeviceIds.contains(d.id) ? (c.isArabic ? "متوصل لايف" : "Online") : (c.isArabic ? "غير متصل" : "Offline")}'
-                                        '${d.batteryLevel >= 0 ? " · ${d.batteryLevel}%" : ""}',
+                                        '${d.batteryLevel >= 0 ? " · ${d.batteryLevel}%" : ""}'
+                                        ' · ID: ${AesGcm256.deviceFingerprint(d.sharedSecret)}',
                                         style: TextStyle(fontSize: 11.5, color: fc.textMuted),
                                       ),
                                     ],

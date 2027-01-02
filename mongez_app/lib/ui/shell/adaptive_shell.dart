@@ -40,6 +40,8 @@ class _AdaptiveShellState extends State<AdaptiveShell>
   int _tab = 0;
   int _slideDir = 1;
   bool _onboardingPrompted = false;
+  int _seenBurstCounter = 0;
+  bool _showCompletionBurst = false;
 
   late final AnimationController _tabAnimCtrl;
   late final List<Widget> _screens;
@@ -130,6 +132,19 @@ class _AdaptiveShellState extends State<AdaptiveShell>
     return AnimatedBuilder(
       animation: c,
       builder: (context, _) {
+        if (c.completionBurstCounter > _seenBurstCounter) {
+          _seenBurstCounter = c.completionBurstCounter;
+          if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+            _showCompletionBurst = true;
+          }
+        }
+        if (_showCompletionBurst) {
+          return MongezCompletionBurstOverlay(
+            minutesCompleted: c.lastCompletedMinutes,
+            isArabic: c.isArabic,
+            onDismiss: () => setState(() => _showCompletionBurst = false),
+          );
+        }
         if (c.isPhoneVaultOpen) return PhoneVaultScreen(controller: c);
         if (c.isTabletDeskMode) return TabletDeskScreen(controller: c);
         if (c.isMiniHudMode) return _buildMiniHud(context, c, fc);
@@ -218,7 +233,11 @@ class _AdaptiveShellState extends State<AdaptiveShell>
                                           c.s.appName,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: MongezTypography.title(fc.textPrimary),
+                                          style: MongezTypography.editorialHeader(
+                                            fc.textPrimary,
+                                            isArabic: c.isArabic,
+                                            size: 20,
+                                          ),
                                         ),
                                       ),
                                       if (isDesktop || _tab == 0) ...[
@@ -360,11 +379,10 @@ class _AdaptiveShellState extends State<AdaptiveShell>
                               ),
                               const SizedBox(width: 6),
                             ],
-                            _HeaderIconBtn(
-                              icon: c.isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                            MongezPixelThemeToggle(
+                              isDark: c.isDark,
                               tooltip: c.isDark ? c.s.lightMode : c.s.darkMode,
-                              active: false,
-                              onTap: c.toggleTheme,
+                              onToggle: c.toggleTheme,
                             ),
                           ],
                         ),

@@ -1,15 +1,15 @@
 <div align="center">
 
-# ⚡ مُنجِز — Mongez `v5.0`
+# ⚡ مُنجِز — Mongez `v6.0`
 
-**Multi-Device Engineering Productivity, Liquid-Glass Motion Studio, Windows 11 Desktop Cockpit, 6 Dark/Light Adaptive Android Widgets & Remote Phone Control**
+**Multi-Device Engineering Productivity, Editorial Kinetic Glass UI (Anton Headers), Samsung One UI Wavy Live Drop, 6 Live Bilingual Android Widgets & Hardened At-Rest Encrypted Sync**
 
-[![Version](https://img.shields.io/badge/Release-v5.0.0-7C5CFF?style=flat-square)](https://github.com/Eng3mr5aled/Mongez-Productivity-App/releases/tag/v5.0.0)
+[![Version](https://img.shields.io/badge/Release-v6.0.0-8B4DFF?style=flat-square)](https://github.com/Eng3mr5aled/Mongez-Productivity-App/releases)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50+-02569B?logo=flutter&logoColor=white&style=flat-square)](https://flutter.dev)
 [![Android](https://img.shields.io/badge/Android-API%2026%E2%80%9336%20(One%20UI%207)-3DDC84?logo=android&logoColor=white&style=flat-square)](#download--install)
 [![Windows 11](https://img.shields.io/badge/Windows%2011-x64-0078D6?logo=windows&logoColor=white&style=flat-square)](#download--install)
-[![Security](https://img.shields.io/badge/LAN%20Sync-AES--256--GCM%20%2B%20PBKDF2%20%2B%20Anti--Replay-2CE5A7?style=flat-square)](#security--sync-architecture)
-[![Storage](https://img.shields.io/badge/Storage-SQLite%20WAL%20v3-003B57?logo=sqlite&logoColor=white&style=flat-square)](#security--sync-architecture)
+[![Security](https://img.shields.io/badge/Crypto-Vetted%20AES--256--GCM%20%2B%20Keystore%20DEK-2CE5A7?style=flat-square)](#threat-model--key-rotation)
+[![Storage](https://img.shields.io/badge/Storage-SQLite%20WAL%20v4%20(Encrypted)-003B57?style=flat-square)](#threat-model--key-rotation)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 
 *Adaptive multi-device studio crafted for **Android Phones**, **Samsung Galaxy Tab**, and **Windows 11 Laptops** — featuring **Egyptian Arabic (RTL)** & **English (LTR)**, zero cloud lock-in, and real local SQLite persistence.*
@@ -18,70 +18,58 @@
 
 ---
 
-## 🌟 What's New in `v5.0` (Full `v4.1` → `v5.0` Engineering Evolution)
+## 🌟 What's New in `v6.0`
 
-### 🔐 Hardened LAN Security & Anti-Replay (`v4.1`)
-- **PIN Brute-Force Lockout & Auto-Expiry:** Locks `/pair` for 5 minutes after **5 consecutive wrong PINs** (`HTTP 429`), and rotates every pairing PIN every **2 minutes** with a live countdown in the Devices screen.
-- **256-Bit QR Key Exchange + PBKDF2-HMAC-SHA256:** QR pairing embeds a fresh ephemeral 256-bit random pairing key directly; manual PIN pairing stretches the secret with **PBKDF2-HMAC-SHA256 (100,000 iterations + 128-bit random salt)**. Plaintext fallback removed completely.
-- **Anti-Replay Protection:** Server-side handshake nonce deduplication plus per-peer monotonic WebSocket sequence counters (`seq`) cryptographically bound to AES-256-GCM AAD (`mongez-ws-v3:<seq>`).
+### 🛸 Samsung One UI Wavy Media-Style Live Drop (`mediaCard`)
+- Redesigned floating overlay (`MongezLiveDropOverlayService`) inspired by Samsung One UI's translucent media card: dark frosted charcoal glass, battery-safe (~24fps, auto-paused on screen-off/Battery Saver/paused) custom **`WavyProgressView`** glowing sinusoidal progress wave, elapsed/remaining timestamps, and zero-split-brain bottom transport (`↺ Reset`, `-5m`, `⏸/▶`, `+5m`, `✕`).
 
-### ⏱️ Sleep-Proof Wall-Clock Timer & Offline Tombstone Sync (`v4.2`)
-- **Zero Sleep Drift:** Persists `sessionEndEpochMs` in SQLite and reconciles via `WidgetsBindingObserver` on resume — sleeping Android (Doze) or Windows causes **0 seconds of drift**.
-- **Tombstone + Last-Write-Wins (LWW) Merge:** SQLite schema `v3` records deletion tombstones so tasks, study notes, parking items, and exam plans deleted while offline **stay deleted** upon reconnect, while syncing Tasks, Study Notes (with S-Pen strokes), Focus Sessions, Parking Lot, and Exam Plans symmetrically.
+### 📱 6 Live-Ticking Bilingual (EN/AR) Dark & Light Android Widgets
+- **Real 1-Second Live Countdown:** Native Android `<Chronometer android:countDown="true" />` synced to `SystemClock.elapsedRealtime()` ticks live on your home screen when running, switches cleanly to static text when paused/overtime, and schedules an exact `AlarmManager` refresh at `00:00` so it never ticks negative.
+- **Instant English ↔ Arabic Localization:** Switching language inside Mongez updates every label across all 6 widgets immediately.
+- **Auto Dark & Light Glass Themes** (`values/` + `values-night/`) across: Focus Pill, Bento Tasks, Liquid Droplet Orb, Streak & VIP Shield, Exam Countdown Card, and Quick Control Dock.
 
-### 🎓 Engineering Study Suite (`v4.4`) & On-Device Insights (`v5.0`)
-- **Exam Countdown & Syllabus Planner:** Add exam dates & chapter counts → tracks progress steps, computes daily Pomodoro targets, and generates today's study task in 1 tap.
-- **Recurring Tasks & `.ics` Calendar Import:** Auto-rolls completed recurring tasks (`Daily / Weekdays / Weekly`) and imports standard university `.ics` schedules directly into Time Blocks & Exam Plans.
-- **Weekly Planned vs. Actual Hours Report:** Per-course `#tag` breakdown with smooth `AnimationController` progress bars.
-- **100% On-Device Insights (Zero Cloud):**
-  - Bayesian-smoothed **Peak Focus Window Recommender** identifying your highest-completion 2-hour block vs. baseline.
-  - **Adaptive Pomodoro Estimator** calibrated per course `#tag` from historical actual vs. estimated ratios.
-  - **Notification Urgency Sorter** surfacing VIP/urgent messages at the top of the Quarantine Box + gentle **Wellness Break Nudge** after 3h+ marathon blocks.
-- **Exportable Redacted Diagnostic Logs (`v4.3`):** Local rotating diagnostic log exportable in 1 tap from Settings (all secrets automatically redacted).
+### 🛡️ Dedicated VIP Hub & WhatsApp Group Upper-Notification Pass-Through
+- **⭐ VIP Hub Tab:** Every app marked VIP appears immediately in its own VIP Apps list for 1-tap management.
+- **2-Mode WhatsApp VIP (Chats & Groups):** Choose per person or group between **`🔔 Upper Shade`** (lets that specific group/chat appear natively in Samsung's upper notification shade even while WhatsApp is muted!) and **`💬 In-App Only`** (hides upper banner, reads & replies calmly inside Mongez).
 
-### ✨ Liquid Glass Motion System, Windows 11 Desktop Studio & 6 Adaptive Widgets (`v5.0`)
-- **Unified Design Tokens (`design_tokens.dart`) & Real `AnimationController` Motion:**
-  - Continuous 60/120 FPS Focus Ring sweep + `600ms` completion halo pulse, `250ms` Play↔Pause `AnimatedIcon` morph, `300ms` stroke check-mark draw on tasks, `200ms` RTL/LTR directional tab transitions, `450ms` spring Phone Vault Rising Dome, and `400ms` grow-from-zero chart bars.
-  - Full WCAG Dark & Light contrast tokens, `Semantics` labels, and global **Reduce Motion** toggle (respecting OS & in-app preferences).
-- **Windows 11 Desktop Studio Redesign:** Frosted translucent glass sidebar with conversational greeting + a persistent **Bottom Studio Media & Focus Control Bar** (live progress line, Play/Pause morph, Rain/Brown audio & volume mixer, Next Exam countdown pill, Spotify Play/Pause, and Quick Phone DND — accessible from every tab!).
-- **6 Dark & Light Adaptive Android Home Screen Widgets (`values/` + `values-night/`):**
-  1. **Aura Focus Pill (`4×1`)** — Live countdown, Canvas progress ring & interactive Play/Pause Orb.
-  2. **Aura 1+2 Bento Tasks (`4×2`)** — Daily Score gauge + top tasks + 1-tap `✓` Complete Top Task.
-  3. **Wabi Liquid-Glass Droplet Orb (`2×2`)** — Circular glass timer orb with tap-to-toggle Focus.
-  4. **Squircle Streak & VIP Shield (`4×2`)** — Streak badge, 7-day activity dots, locked apps count & latest VIP WhatsApp preview.
-  5. **Exam Countdown & Syllabus Steps (`4×2`)** *(New!)* — Next exam title, days-remaining badge, and custom step progress bar.
-  6. **Focus + Rain/DND Quick Control Bar (`4×1`)** *(New!)* — Compact frosted dock with Play/Pause, Rain Audio, and DND toggles.
-- **Samsung Floating Live Drop**, **Contacts Picker + Recent WhatsApp VIP Chats**, **3 Visual Styles**, **3 Clock Faces**, **Flow State Overtime**, and **Boot-Persistent Exact Alarms**.
+### 🔔 Race-Free Alarm-After-Break Reliability
+- Process-level singleton **`MongezAlarmPlayer`** (decoupled from `MainActivity` lifecycle) + direct **`Stop Alarm`** button on the Android notification + `elapsedRealtime` 20s auto-stop watchdog + monotonic generation token in `FocusSoundService` + default **Gentle Chime after Break** so alarms never get stuck ringing.
+
+### 🎨 Anton Editorial Typography, 3 Themes & Kinetic Animations
+- Bundled **`Anton-Regular.ttf`** condensed display headers for English + bold Arabic display pairing.
+- **3 Enhanced WCAG-Verified Themes (Dark & Light):** **Obsidian Violet**, **Espresso Copper**, and **Cobalt Ice + Lime**.
+- **Pixel-Sculpted Sun↔Moon Theme Toggle** with amber rim glow & dot-matrix pixel morph + **Full-Bleed Emerald Completion Burst** (all honoring `Reduce Motion`).
 
 ---
 
-## 🏗️ Security & Sync Architecture
+## 🔐 Threat Model & Key Rotation
 
-```mermaid
-flowchart LR
-    Phone["Android Phone\n(6 Dark/Light Widgets + Live Drop\n+ App Locker + VIP WhatsApp + Exact Alarms)"]
-    Tab["Samsung Galaxy Tab\n(Glass Side Rail + Samsung Notes Share\n+ Live S-Pen Canvas + Desk Mode)"]
-    Laptop["Windows 11 x64 Laptop\n(Desktop Studio Bar + Ctrl+K + Mini HUD\n+ Exam Planner + Remote Phone Shield)"]
+| Threat | Defense in Mongez `v6.0` |
+|---|---|
+| **Passive / Active LAN Sniffing** | All WebSocket sync frames use vetted `package:cryptography` **AES-256-GCM** with per-peer monotonic sequence counters (`seq`) bound into GCM AAD (`mongez-ws-v3:<seq>`), plus sequential per-peer async queues. |
+| **PIN Brute-Force & DoS on Shared Wi-Fi** | Per-IP rate-limiting (**5 bad PINs → 5m `HTTP 429` lockout**, bounded IP table) + global PIN rotation/lockout + **2-minute PIN expiry** + incremental **16 KB `/pair` body cap** (`HTTP 413`). |
+| **Offline Dictionary Attack on Pairing** | QR pairing uses an ephemeral **256-bit random key**; manual PIN entry uses vetted **PBKDF2-HMAC-SHA256 (100,000 iterations + 128-bit salt)**. |
+| **MITM / Spoofed UDP Discovery** | Every paired device displays an **8-char TOFU fingerprint (`SHA-256(sharedSecret)`)** for visual verification; unsigned UDP beacons **never** mutate a paired device's IP/port without per-peer HMAC. |
+| **Local SQLite Secret Exposure** | SQLite schema `v4` encrypts `devices.shared_secret` and `whatsapp_messages.body` at rest (`enc:v1:...`) with an Android Keystore-wrapped 256-bit DEK (`android:allowBackup="false"`), WAL-checkpointed pre-migration backup cleanup, `PRAGMA busy_timeout = 5000`, and `PRAGMA integrity_check`. |
 
-    Phone <-->|"AES-256-GCM + AAD Seq Anti-Replay\n256-bit QR Key / PBKDF2-100k + Lockout"| Laptop
-    Tab <-->|"Tombstone LWW Offline Merge\nTasks · Notes · Exams · Sessions"| Laptop
-    Phone <-->|"Wall-Clock Synced Timer\n& VIP WhatsApp"| Tab
-```
+### Key Rotation / Re-Pair Flow
+1. Open **Devices & Sync (`الأجهزة والربط`)** on either device and tap the unlink icon beside the paired device.
+2. Tap **Refresh PIN** to generate a fresh 6-digit PIN + ephemeral 256-bit QR key.
+3. Pair again and confirm the **8-char TOFU ID** matches on both screens.
 
 ---
 
 ## 🚀 Download & Install
 
 ### Android Phone & Samsung Galaxy Tab
-1. Download **`Mongez-Android-v5.0.0.apk`** from the [Releases page](https://github.com/Eng3mr5aled/Mongez-Productivity-App/releases/tag/v5.0.0).
-2. Install or update in-place over `v4.0.0` (signed with the same release keystore — all SQLite data upgrades seamlessly from v2 → v3!).
-3. Long-press your home screen → **Widgets → مُنجِز** to add any of the **6 Dark/Light adaptive widgets**.
+1. Download **`Mongez-Android-v6.0.0.apk`** from the [Releases page](https://github.com/Eng3mr5aled/Mongez-Productivity-App/releases).
+2. Install or update in-place over `v5.0.0` (same release keystore — SQLite `v3 → v4` migrates and encrypts sensitive columns automatically!).
 
 ### Windows 11 (64-bit) Desktop App
-1. Download **`Mongez-Windows-x64.zip`** from the [Releases page](https://github.com/Eng3mr5aled/Mongez-Productivity-App/releases/tag/v5.0.0) (built automatically via GitHub Actions).
-2. Extract and run **`mongez.exe`** — allow Windows Firewall on **Private networks** for instant LAN Wi-Fi sync.
+1. Download **`Mongez-Windows-x64.zip`** from the [Releases page](https://github.com/Eng3mr5aled/Mongez-Productivity-App/releases), extract, and launch **`mongez.exe`**.
 
 ### Build & Verify From Source
+See [CONSTRAINTS.md](CONSTRAINTS.md) for the enforced quality gates:
 ```powershell
 cd mongez_app
 flutter analyze --no-fatal-infos

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import '../core/utils/mongez_logger.dart';
 import '../data/models/models.dart';
@@ -103,10 +105,24 @@ class AndroidBridge {
     }
   }
 
+  /// Retrieves or creates a 256-bit master DEK protected by Android Keystore.
+  Future<Uint8List?> getOrCreateMasterKey() async {
+    if (!isSupported) return null;
+    try {
+      final b64 = await _method.invokeMethod<String>('getOrCreateMasterKey');
+      if (b64 == null || b64.isEmpty) return null;
+      return Uint8List.fromList(base64Url.decode(b64));
+    } catch (e) {
+      MongezLogger.warn('AndroidBridge', 'getOrCreateMasterKey failed: $e');
+      return null;
+    }
+  }
+
   Future<void> syncShieldRules({
     required List<String> mutedPackages,
     required List<String> vipKeywords,
     required List<String> waVipChats,
+    List<String> waUpperPassThroughChats = const [],
     required bool focusActive,
     required bool antiPickupEnabled,
   }) async {
@@ -116,10 +132,13 @@ class AndroidBridge {
         'mutedPackages': mutedPackages,
         'vipKeywords': vipKeywords,
         'waVipChats': waVipChats,
+        'waUpperPassThroughChats': waUpperPassThroughChats,
         'focusActive': focusActive,
         'antiPickupEnabled': antiPickupEnabled,
       });
-    } catch (_) {}
+    } catch (e) {
+      MongezLogger.warn('AndroidBridge', 'syncShieldRules failed: $e');
+    }
   }
 
   Future<bool> setDndEnabled(bool enabled) async {
@@ -175,6 +194,9 @@ class AndroidBridge {
     int nextExamTotal = 0,
     bool rainActive = false,
     bool dndActive = false,
+    String langCode = 'ar',
+    int endEpochMs = 0,
+    int overtimeSeconds = 0,
   }) async {
     if (!isSupported) return;
     try {
@@ -198,6 +220,9 @@ class AndroidBridge {
         'nextExamTotal': nextExamTotal,
         'rainActive': rainActive,
         'dndActive': dndActive,
+        'langCode': langCode,
+        'endEpochMs': endEpochMs,
+        'overtimeSeconds': overtimeSeconds,
       });
     } catch (e) {
       MongezLogger.warn('AndroidBridge', 'updateHomeWidgets failed: $e');

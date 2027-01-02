@@ -427,3 +427,220 @@ class _MongezPlayPauseMorphState extends State<MongezPlayPauseMorph>
     );
   }
 }
+
+/// Pin 4: Pixel-Sculpted Sun <-> Moon Theme Toggle with Amber Rim Glow & Dot-Matrix Morph!
+/// Respects Reduce Motion automatically.
+class MongezPixelThemeToggle extends StatefulWidget {
+  const MongezPixelThemeToggle({
+    super.key,
+    required this.isDark,
+    required this.onToggle,
+    required this.tooltip,
+  });
+
+  final bool isDark;
+  final VoidCallback onToggle;
+  final String tooltip;
+
+  @override
+  State<MongezPixelThemeToggle> createState() => _MongezPixelThemeToggleState();
+}
+
+class _MongezPixelThemeToggleState extends State<MongezPixelThemeToggle>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+      value: widget.isDark ? 1.0 : 0.0,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant MongezPixelThemeToggle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isDark != widget.isDark) {
+      if (!MongezMotion.enabled(context)) {
+        _ctrl.value = widget.isDark ? 1.0 : 0.0;
+      } else if (widget.isDark) {
+        _ctrl.forward();
+      } else {
+        _ctrl.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      toggled: widget.isDark,
+      label: widget.tooltip,
+      child: Tooltip(
+        message: widget.tooltip,
+        child: GestureDetector(
+          onTap: widget.onToggle,
+          child: AnimatedBuilder(
+            animation: _ctrl,
+            builder: (_, _) {
+              final t = Curves.easeOutBack.transform(_ctrl.value).clamp(0.0, 1.0);
+              final trackBg = Color.lerp(const Color(0xFFE7EAF2), const Color(0xFF151520), _ctrl.value)!;
+              final thumbBg = Color.lerp(Colors.white, const Color(0xFF232136), _ctrl.value)!;
+              return Container(
+                width: 64,
+                height: 34,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: trackBg,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: const Color(0xFFFFB732).withValues(alpha: 0.72),
+                    width: 1.4,
+                  ),
+                ),
+                child: Align(
+                  alignment: Alignment(-1.0 + 2.0 * t, 0),
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: thumbBg,
+                      borderRadius: BorderRadius.circular(9),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFFFB732).withValues(alpha: 0.42),
+                          blurRadius: 8,
+                        ),
+                      ],
+                    ),
+                    child: CustomPaint(
+                      painter: _PixelSunMoonPainter(progress: _ctrl.value),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PixelSunMoonPainter extends CustomPainter {
+  _PixelSunMoonPainter({required this.progress});
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 3x3 pixel matrix: Sun = all 9 lit; Moon = crescent 6 lit, inner 3 disperse mid-flight
+    const moonMask = [0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0];
+    final cell = size.width / 5.2;
+    final startX = (size.width - cell * 3.4) / 2;
+    final startY = (size.height - cell * 3.4) / 2;
+    final paint = Paint()..style = PaintingStyle.fill;
+
+    for (int i = 0; i < 9; i++) {
+      final row = i ~/ 3;
+      final col = i % 3;
+      final alpha = (1.0 - progress) + (progress * moonMask[i]);
+      if (alpha <= 0.05) continue;
+      final scatter = (1.0 - moonMask[i]) * progress * 3.5;
+      paint.color = Color.lerp(const Color(0xFFF59E0B), const Color(0xFFFFCF66), progress)!
+          .withValues(alpha: alpha.clamp(0.0, 1.0));
+      final rect = Rect.fromLTWH(
+        startX + col * (cell + 1.2) + scatter,
+        startY + row * (cell + 1.2) - scatter * 0.5,
+        cell * 0.82,
+        cell * 0.82,
+      );
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(1)), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PixelSunMoonPainter old) => old.progress != progress;
+}
+
+/// Pin 5: Full-Bleed Vivid Emerald Focus Completion Confirmation Burst!
+class MongezCompletionBurstOverlay extends StatelessWidget {
+  const MongezCompletionBurstOverlay({
+    super.key,
+    required this.minutesCompleted,
+    required this.isArabic,
+    required this.onDismiss,
+  });
+
+  final int minutesCompleted;
+  final bool isArabic;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xF200C830),
+      child: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 82,
+                    height: 82,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.check_rounded, size: 48, color: Color(0xFF00A826)),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    isArabic ? 'عاش يا بطل! $minutesCompleted دقيقة إنجاز' : '$minutesCompleted MIN COMPLETED!',
+                    textAlign: TextAlign.center,
+                    style: MongezTypography.editorialHeader(Colors.white, isArabic: isArabic, size: 32),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    isArabic
+                        ? 'تم حفظ الجلسة في قاعدة البيانات وبدأ وقت البريك.'
+                        : 'Focus session logged to SQLite — enjoy your break!',
+                    textAlign: TextAlign.center,
+                    style: MongezTypography.body(Colors.white.withValues(alpha: 0.94), weight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 22),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF008A1E),
+                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: onDismiss,
+                    child: Text(
+                      isArabic ? 'استمرار' : 'Continue',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

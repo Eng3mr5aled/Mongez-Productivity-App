@@ -20,7 +20,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
   final _waReplyCtrl = TextEditingController();
   late final TextEditingController _vipCtrl;
   String _query = '';
-  int _subTab = 0; // 0 = Apps, 1 = WhatsApp VIP, 2 = Quarantine
+  int _subTab = 0; // 0 = Apps, 1 = VIP Hub, 2 = WhatsApp VIP, 3 = Quarantine
   String? _selectedWaChat;
 
   @override
@@ -463,7 +463,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
 
                     const SizedBox(height: 12),
 
-                    // 3-Way Sub-Tabs: Apps · WhatsApp VIP · Quarantine Box
+                    // 4-Way Sub-Tabs: Apps · VIP Hub · WhatsApp VIP · Quarantine Box
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
@@ -482,17 +482,25 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           ),
                           Expanded(
                             child: _SubTabBtn(
-                              label: '${c.s.waVipTab} (${c.waMessages.length})',
+                              label: '⭐ VIP (${c.vipApps.length + c.waVipChats.length})',
                               selected: _subTab == 1,
-                              accentOverride: fc.secondary,
+                              accentOverride: fc.amber,
                               onTap: () => setState(() => _subTab = 1),
                             ),
                           ),
                           Expanded(
                             child: _SubTabBtn(
-                              label: '${c.s.quarantineTitle} (${c.unreadQuarantineCount})',
+                              label: '${c.s.waVipTab} (${c.waMessages.length})',
                               selected: _subTab == 2,
+                              accentOverride: fc.secondary,
                               onTap: () => setState(() => _subTab = 2),
+                            ),
+                          ),
+                          Expanded(
+                            child: _SubTabBtn(
+                              label: '${c.s.quarantineTitle} (${c.unreadQuarantineCount})',
+                              selected: _subTab == 3,
+                              onTap: () => setState(() => _subTab = 3),
                             ),
                           ),
                         ],
@@ -512,6 +520,36 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         ),
                       )
                     else if (_subTab == 1)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Icons.star_rounded, size: 19, color: fc.amber),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      c.isArabic ? 'عمود VIP — التطبيقات وجروبات واتساب المستثناة' : 'VIP Hub — Allowed Apps & WhatsApp Pass-Through',
+                                      style: MongezTypography.title(fc.textPrimary),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                c.isArabic
+                                    ? 'أي تطبيق تعمله VIP يظهر هنا فوراً، وكل شات أو جروب واتساب تقدر تختار يظهر في الإشعارات العلوية أو داخل مُنجِز فقط.'
+                                    : 'Every VIP app appears here automatically. For WhatsApp chats & groups, choose Upper Notification Shade or Inside Mongez Only.',
+                                style: MongezTypography.body(fc.textMuted),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else if (_subTab == 2)
                       Card(
                         child: Padding(
                           padding: const EdgeInsets.all(14),
@@ -674,8 +712,138 @@ class _ShieldScreenState extends State<ShieldScreen> {
                       ),
                     )
 
-            // ========== TAB 1: VIP WHATSAPP CHATS VIEWER & DIRECT REPLY ==========
+            // ========== TAB 1: DEDICATED VIP HUB (VIP APPS + WHATSAPP GROUP PASS-THROUGH) ==========
             else if (_subTab == 1)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        c.isArabic ? '⭐ التطبيقات المستثناة (VIP Apps · ${c.vipApps.length})' : '⭐ VIP Apps (${c.vipApps.length})',
+                        style: MongezTypography.title(fc.textPrimary),
+                      ),
+                      const SizedBox(height: 8),
+                      if (c.vipApps.isEmpty)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Text(
+                              c.isArabic
+                                  ? 'مفيش تطبيقات VIP حالياً — اضغط على زر VIP بجانب أي تطبيق في تبويب "التطبيقات" عشان يظهر هنا.'
+                                  : 'No VIP apps yet — tap VIP next to any app in the Apps tab and it will appear here immediately.',
+                              style: MongezTypography.body(fc.textMuted),
+                            ),
+                          ),
+                        )
+                      else
+                        for (final app in c.vipApps)
+                          _AppRuleTile(
+                            app: app,
+                            vipLabel: c.s.vipBadge,
+                            onToggleMute: () => c.toggleAppMuted(app.packageName),
+                            onToggleVip: () => c.toggleAppVip(app.packageName),
+                          ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              c.isArabic
+                                  ? '💬 استثناءات جروبات وشاتات واتساب (${c.waVipChats.length})'
+                                  : '💬 WhatsApp Chats & Groups (${c.waVipChats.length})',
+                              style: MongezTypography.title(fc.textPrimary),
+                            ),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: _showRecentWaChatsSheet,
+                            icon: const Icon(Icons.forum_rounded, size: 16),
+                            label: Text(c.isArabic ? 'اختيار جروب/شات' : 'Pick Chat/Group', style: const TextStyle(fontSize: 12)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (c.waVipChats.isEmpty)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Text(
+                              c.isArabic
+                                  ? 'ضيف أي شخص أو جروب واتساب عشان تسمح لإشعاراته بالظهور في الشريط العلوي أو داخل مُنجِز.'
+                                  : 'Add any WhatsApp person or group to allow their messages in the upper notification shade or inside Mongez.',
+                              style: MongezTypography.body(fc.textMuted),
+                            ),
+                          ),
+                        )
+                      else
+                        for (final chat in c.waVipChats)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: fc.surface,
+                                borderRadius: BorderRadius.circular(fc.radiusSm),
+                                border: Border.all(
+                                  color: c.isWaUpperPassThrough(chat) ? fc.secondary : fc.border,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    c.isWaUpperPassThrough(chat) ? Icons.notifications_active_rounded : Icons.chat_bubble_outline_rounded,
+                                    size: 19,
+                                    color: c.isWaUpperPassThrough(chat) ? fc.secondary : fc.accent,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      chat,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: MongezTypography.body(fc.textPrimary, weight: FontWeight.w700),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(999),
+                                    onTap: () => c.toggleWaUpperPassThrough(chat),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: c.isWaUpperPassThrough(chat) ? fc.secondarySoft : fc.accentSoft,
+                                        borderRadius: BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        c.isWaUpperPassThrough(chat)
+                                            ? (c.isArabic ? '🔔 إشعار علوي' : '🔔 Upper Shade')
+                                            : (c.isArabic ? '💬 داخل مُنجِز' : '💬 In-App Only'),
+                                        style: MongezTypography.label(
+                                          c.isWaUpperPassThrough(chat) ? fc.secondary : fc.accent,
+                                          weight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: c.s.deleteBtn,
+                                    visualDensity: VisualDensity.compact,
+                                    iconSize: 17,
+                                    onPressed: () => c.removeWaVipChat(chat),
+                                    icon: Icon(Icons.close_rounded, color: fc.textMuted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+              )
+
+            // ========== TAB 2: VIP WHATSAPP CHATS VIEWER & DIRECT REPLY ==========
+            else if (_subTab == 2)
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
                 sliver: SliverToBoxAdapter(
@@ -1068,6 +1236,7 @@ class _SubTabBtn extends StatelessWidget {
     final fc = context.fc;
     final activeColor = accentOverride ?? fc.accent;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),

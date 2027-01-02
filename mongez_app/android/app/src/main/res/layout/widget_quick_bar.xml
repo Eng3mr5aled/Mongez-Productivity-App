@@ -30,6 +30,17 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
+        <Chronometer
+            android:id="@+id/widget_quick_chrono"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:countDown="true"
+            android:fontFamily="monospace"
+            android:textColor="@color/widget_text_primary"
+            android:textSize="21sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/widget_quick_time"
             android:layout_width="wrap_content"
@@ -37,7 +48,7 @@
             android:fontFamily="monospace"
             android:text="50:00"
             android:textColor="@color/widget_text_primary"
-            android:textSize="20sp"
+            android:textSize="21sp"
             android:textStyle="bold" />
 
         <TextView
@@ -46,7 +57,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="مُنجِز · تحكم سريع"
+            android:text="Mongez · Quick Control"
             android:textColor="@color/widget_text_muted"
             android:textSize="11sp" />
     </LinearLayout>

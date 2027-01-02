@@ -34,6 +34,18 @@
                 android:textSize="10sp"
                 android:textStyle="bold" />
 
+            <Chronometer
+                android:id="@+id/widget_droplet_chrono"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:countDown="true"
+                android:fontFamily="monospace"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/widget_droplet_time"
                 android:layout_width="wrap_content"
@@ -50,7 +62,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="▶ اضغط للتشغيل"
+                android:text="▶ Start"
                 android:textColor="@color/widget_accent"
                 android:textSize="10sp"
                 android:textStyle="bold" />

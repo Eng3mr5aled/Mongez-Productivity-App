@@ -1,19 +1,32 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../../core/utils/mongez_logger.dart';
+import '../../core/utils/secret_key_store.dart';
 import '../models/models.dart';
 
-/// Real ACID SQLite persistence layer supporting both Android (sqflite)
-/// and Windows 11 64-bit (sqflite_common_ffi).
+/// Real ACID SQLite persistence layer (v6.0, schema v4) supporting both Android
+/// and Windows 11 64-bit, with platform-backed at-rest AES-256-GCM encryption
+/// on `devices.shared_secret` and `whatsapp_messages.body`.
 class DatabaseService {
+  DatabaseService({SecretKeyStore? keyStore})
+      : _keyStore = keyStore ?? PlatformSecretKeyStore();
+
+  final SecretKeyStore _keyStore;
   Database? _db;
   String _dbPath = '';
+  Uint8List? _masterKey;
 
   String get dbPath => _dbPath;
 
-  Future<void> init({String? overridePath}) async {
+  Future<Uint8List> _requireMasterKey() async {
+    return _masterKey ??= await _keyStore.getOrCreateMasterKey();
+  }
+
+  Future<void> init({String? overridePath, SecretKeyStore? overrideKeyStore}) async {
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
@@ -21,16 +34,30 @@ class DatabaseService {
 
     if (overridePath != null) {
       _dbPath = overridePath;
+      // Headless / in-memory tests automatically use in-memory key store unless injected
+      if (overridePath == inMemoryDatabasePath && _keyStore is PlatformSecretKeyStore && overrideKeyStore == null) {
+        _masterKey = await InMemorySecretKeyStore().getOrCreateMasterKey();
+      }
     } else {
       final dir = await getApplicationSupportDirectory();
       await dir.create(recursive: true);
       _dbPath = p.join(dir.path, 'mongez_data.db');
     }
 
+    _masterKey ??= await (overrideKeyStore ?? _keyStore).getOrCreateMasterKey();
+
+    // Pre-migration WAL-safe backup (Mitigation D2): only when upgrading an existing disk DB
+    String? preMigrationBackupPath;
+    if (_dbPath != inMemoryDatabasePath && File(_dbPath).existsSync()) {
+      preMigrationBackupPath = await _createCheckpointedBackupIfOldSchema(_dbPath);
+    }
+
     _db = await openDatabase(
       _dbPath,
-      version: 3,
+      version: 4,
       onConfigure: (db) async {
+        // Mitigation D5: set busy_timeout BEFORE journal_mode=WAL
+        await db.rawQuery('PRAGMA busy_timeout = 5000');
         await db.execute('PRAGMA foreign_keys = ON');
         await db.rawQuery('PRAGMA journal_mode = WAL');
       },
@@ -51,9 +78,11 @@ class DatabaseService {
           await db.execute('CREATE INDEX IF NOT EXISTS idx_wa_received ON whatsapp_messages(received_at DESC)');
         }
         if (oldVersion < 3) {
-          try {
+          final cols = await db.rawQuery('PRAGMA table_info(tasks)');
+          final hasRecurrence = cols.any((c) => c['name'] == 'recurrence_rule');
+          if (!hasRecurrence) {
             await db.execute("ALTER TABLE tasks ADD COLUMN recurrence_rule TEXT NOT NULL DEFAULT ''");
-          } catch (_) {}
+          }
           await db.execute('''
             CREATE TABLE IF NOT EXISTS tombstones (
               entity_type TEXT NOT NULL,
@@ -76,8 +105,74 @@ class DatabaseService {
             )
           ''');
         }
+        if (oldVersion < 4) {
+          // Encrypt existing plaintext shared_secret & whatsapp_messages.body idempotently (Mitigation D3)
+          final key = await _requireMasterKey();
+          final devRows = await db.query('devices', columns: ['id', 'shared_secret']);
+          for (final r in devRows) {
+            final id = r['id'] as String;
+            final raw = (r['shared_secret'] as String?) ?? '';
+            if (raw.isNotEmpty && !AtRestCipher.isEncrypted(raw)) {
+              final enc = await AtRestCipher.encryptColumn(
+                key: key,
+                plaintext: raw,
+                aad: 'devices.shared_secret:$id',
+              );
+              await db.update('devices', {'shared_secret': enc}, where: 'id = ?', whereArgs: [id]);
+            }
+          }
+          final waRows = await db.query('whatsapp_messages', columns: ['id', 'body']);
+          for (final r in waRows) {
+            final id = r['id'] as String;
+            final raw = (r['body'] as String?) ?? '';
+            if (raw.isNotEmpty && !AtRestCipher.isEncrypted(raw)) {
+              final enc = await AtRestCipher.encryptColumn(
+                key: key,
+                plaintext: raw,
+                aad: 'whatsapp_messages.body:$id',
+              );
+              await db.update('whatsapp_messages', {'body': enc}, where: 'id = ?', whereArgs: [id]);
+            }
+          }
+        }
       },
     );
+
+    // Verify SQLite integrity via rawQuery (Mitigation D5)
+    final check = await _db!.rawQuery('PRAGMA integrity_check');
+    final ok = check.isNotEmpty && check.first.values.first.toString().toLowerCase() == 'ok';
+    if (!ok) {
+      MongezLogger.error('Database', 'PRAGMA integrity_check failed: $check');
+    }
+
+    // Remove temporary pre-migration plaintext backup immediately after successful upgrade (Mitigation D2)
+    if (preMigrationBackupPath != null && ok) {
+      try {
+        final bak = File(preMigrationBackupPath);
+        if (bak.existsSync()) await bak.delete();
+      } catch (e) {
+        MongezLogger.warn('Database', 'Could not delete pre-migration backup: $e');
+      }
+    }
+  }
+
+  Future<String?> _createCheckpointedBackupIfOldSchema(String path) async {
+    try {
+      final probe = await openDatabase(path);
+      final vRows = await probe.rawQuery('PRAGMA user_version');
+      final curVer = (vRows.isNotEmpty ? (vRows.first.values.first as int?) : 0) ?? 0;
+      if (curVer > 0 && curVer < 4) {
+        await probe.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
+        await probe.close();
+        final bakPath = '$path.v$curVer.pre_upgrade.bak';
+        await File(path).copy(bakPath);
+        return bakPath;
+      }
+      await probe.close();
+    } catch (e) {
+      MongezLogger.warn('Database', 'Pre-migration backup skipped: $e');
+    }
+    return null;
   }
 
   Database get _database {
@@ -350,16 +445,35 @@ class DatabaseService {
     return {for (final r in rows) r['key'] as String: r['value'] as String};
   }
 
-  // ---------- Devices ----------
+  // ---------- Devices (shared_secret encrypted at rest in v4!) ----------
   Future<List<PairedDevice>> getDevices() async {
     final rows = await _database.query('devices', orderBy: 'last_seen_at DESC');
-    return rows.map(PairedDevice.fromMap).toList();
+    final key = await _requireMasterKey();
+    final out = <PairedDevice>[];
+    for (final r in rows) {
+      final copy = Map<String, dynamic>.from(r);
+      final id = copy['id'] as String;
+      copy['shared_secret'] = await AtRestCipher.decryptColumn(
+        key: key,
+        stored: (copy['shared_secret'] as String?) ?? '',
+        aad: 'devices.shared_secret:$id',
+      );
+      out.add(PairedDevice.fromMap(copy));
+    }
+    return out;
   }
 
   Future<void> upsertDevice(PairedDevice device) async {
+    final key = await _requireMasterKey();
+    final map = Map<String, dynamic>.from(device.toMap());
+    map['shared_secret'] = await AtRestCipher.encryptColumn(
+      key: key,
+      plaintext: device.sharedSecret,
+      aad: 'devices.shared_secret:${device.id}',
+    );
     await _database.insert(
       'devices',
-      device.toMap(),
+      map,
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
@@ -566,22 +680,41 @@ class DatabaseService {
     await _database.delete('study_notes', where: 'id = ?', whereArgs: [id]);
   }
 
-  // ---------- VIP WhatsApp Messages ----------
+  // ---------- VIP WhatsApp Messages (body encrypted at rest in v4!) ----------
   Future<List<WhatsAppVipMessage>> getWaMessages({int limit = 250}) async {
     final rows = await _database.query(
       'whatsapp_messages',
       orderBy: 'received_at DESC',
       limit: limit,
     );
-    return rows.map(WhatsAppVipMessage.fromMap).toList();
+    final key = await _requireMasterKey();
+    final out = <WhatsAppVipMessage>[];
+    for (final r in rows) {
+      final copy = Map<String, dynamic>.from(r);
+      final id = copy['id'] as String;
+      copy['body'] = await AtRestCipher.decryptColumn(
+        key: key,
+        stored: (copy['body'] as String?) ?? '',
+        aad: 'whatsapp_messages.body:$id',
+      );
+      out.add(WhatsAppVipMessage.fromMap(copy));
+    }
+    return out;
   }
 
   Future<void> insertWaMessage(WhatsAppVipMessage msg) async {
     final db = _db;
     if (db == null || !db.isOpen) return;
+    final key = await _requireMasterKey();
+    final map = Map<String, dynamic>.from(msg.toMap());
+    map['body'] = await AtRestCipher.encryptColumn(
+      key: key,
+      plaintext: msg.body,
+      aad: 'whatsapp_messages.body:${msg.id}',
+    );
     await db.insert(
       'whatsapp_messages',
-      msg.toMap(),
+      map,
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
